@@ -17,7 +17,7 @@ import type { AccountType } from "@/lib/account-type";
 import { cn } from "@/lib/utils";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null };
-type Account = { id: string; name: string; type: AccountType };
+type Account = { id: string; name: string; type: AccountType; isDefault?: boolean };
 
 // One split-expense event, one card — every participant (settled and
 // unsettled mixed) shown together under the bill they belong to, instead of
@@ -109,6 +109,10 @@ export function SplitEventCard({
               accounts={accounts}
               pending={pending}
               onSettle={handleSettleAll}
+              amount={Math.abs(net)}
+              incoming={owedToMe}
+              counterparty={unsettled.length === 1 ? unsettled[0].name : undefined}
+              suggestedAccountId={items[0].linkedAccountId}
             />
           </div>
         )}

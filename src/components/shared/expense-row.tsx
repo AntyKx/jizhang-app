@@ -18,7 +18,7 @@ import type { FlatSplitItem } from "@/lib/shared-expenses";
 import type { AccountType } from "@/lib/account-type";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null };
-type Account = { id: string; name: string; type: AccountType };
+type Account = { id: string; name: string; type: AccountType; isDefault?: boolean };
 
 export function SharedExpenseRow({
   item,
@@ -150,7 +150,16 @@ export function SharedExpenseRow({
               NT$ {Number(item.amount).toLocaleString("zh-TW")}
             </span>
             {!item.isSettled ? (
-              <SettleAccountControl label="結清" accounts={accounts} pending={pending} onSettle={handleSettle} />
+              <SettleAccountControl
+                label="結清"
+                accounts={accounts}
+                pending={pending}
+                onSettle={handleSettle}
+                amount={Number(item.amount)}
+                incoming={!item.iOwe}
+                counterparty={item.name}
+                suggestedAccountId={item.linkedAccountId}
+              />
             ) : (
               <Button
                 size="sm"

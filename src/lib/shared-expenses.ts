@@ -30,6 +30,8 @@ export type FlatSplitItem = {
   categoryColor: string | null;
   occurredAt: string;
   linkedTransactionId: string | null;
+  // Account of the linked transaction — preselected when settling.
+  linkedAccountId?: string | null;
 } & SplitParticipant;
 
 export function flattenSharedExpenseRows(
@@ -42,6 +44,7 @@ export function flattenSharedExpenseRows(
     categoryColor: string | null;
     occurredAt: string;
     linkedTransactionId: string | null;
+    linkedAccountId?: string | null;
     participants: SplitParticipant[];
   }[],
 ): FlatSplitItem[] {
@@ -58,6 +61,7 @@ export function flattenSharedExpenseRows(
         categoryColor: row.categoryColor,
         occurredAt: row.occurredAt,
         linkedTransactionId: row.linkedTransactionId,
+        linkedAccountId: row.linkedAccountId ?? null,
         ...p,
       });
     });

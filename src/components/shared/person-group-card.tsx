@@ -16,7 +16,7 @@ import type { AccountType } from "@/lib/account-type";
 import { cn } from "@/lib/utils";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null };
-type Account = { id: string; name: string; type: AccountType };
+type Account = { id: string; name: string; type: AccountType; isDefault?: boolean };
 
 // One counterparty's unsettled items (across however many split events),
 // collapsed to a single row — the 依對象 view, for a long-running fixed
@@ -100,7 +100,15 @@ export function PersonGroupCard({
               ))}
             </div>
             <div className="flex flex-col items-end gap-2 px-4 py-2.5">
-              <SettleAccountControl label="全部結清" accounts={accounts} pending={pending} onSettle={handleSettleAll} />
+              <SettleAccountControl
+                label="全部結清"
+                accounts={accounts}
+                pending={pending}
+                onSettle={handleSettleAll}
+                amount={rounded}
+                incoming={owedToMe}
+                counterparty={name}
+              />
             </div>
           </>
         )}

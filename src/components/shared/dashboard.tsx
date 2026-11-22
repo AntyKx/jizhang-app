@@ -20,7 +20,7 @@ import { GuideHelpLink } from "@/components/guide/guide-help-link";
 import { PageHeader } from "@/components/page-header";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null };
-type Account = { id: string; name: string; type: AccountType };
+type Account = { id: string; name: string; type: AccountType; isDefault?: boolean };
 type ViewMode = "event" | "person";
 
 export function SharedLedgerDashboard({

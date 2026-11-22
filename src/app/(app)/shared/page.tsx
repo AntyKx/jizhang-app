@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, sharedExpenses } from "@/db/schema";
+import { categories, sharedExpenses, transactions } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
 import { listAccounts } from "@/lib/account";
 import { getMonthlySharedExpenseTrend } from "@/lib/shared-trend";
@@ -34,10 +34,12 @@ export default async function SharedLedgerPage({
         categoryColor: categories.color,
         occurredAt: sharedExpenses.occurredAt,
         linkedTransactionId: sharedExpenses.linkedTransactionId,
+        linkedAccountId: transactions.accountId,
         participants: sharedExpenses.participants,
       })
       .from(sharedExpenses)
       .leftJoin(categories, eq(sharedExpenses.categoryId, categories.id))
+      .leftJoin(transactions, eq(sharedExpenses.linkedTransactionId, transactions.id))
       .where(and(eq(sharedExpenses.userId, userId), ...dateConditions))
       .orderBy(desc(sharedExpenses.occurredAt), desc(sharedExpenses.createdAt)),
     db
@@ -51,11 +53,26 @@ export default async function SharedLedgerPage({
 
   const items = flattenSharedExpenseRows(rows);
 
+  // Mirrors getDefaultAccountId (earliest non-excluded account) so the settle
+  // sheet can preselect the same account the server would auto-pick.
+  const defaultAccount = accounts
+    .filter((a) => !a.excludeFromNetWorth)
+    .reduce<(typeof accounts)[number] | undefined>(
+      (best, a) => (!best || a.createdAt < best.createdAt ? a : best),
+      undefined,
+    );
+  const settleAccounts = accounts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    type: a.type,
+    isDefault: a.id === defaultAccount?.id,
+  }));
+
   return (
     <SharedLedgerDashboard
       items={items}
       categories={expenseCategories}
-      accounts={accounts}
+      accounts={settleAccounts}
       dateFrom={from}
       dateTo={to}
       monthlyTrend={monthlyTrend}
