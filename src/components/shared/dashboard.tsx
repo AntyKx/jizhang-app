@@ -13,6 +13,8 @@ import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { SplitEventCard } from "@/components/shared/split-event-card";
 import { PersonGroupCard } from "@/components/shared/person-group-card";
 import { SharedMonthlyTrendChart } from "@/components/shared/monthly-trend-chart";
+import { SettledSection } from "@/components/shared/settled-section";
+import { formatDateInTaipei, todayInTaipeiString } from "@/lib/date";
 import { BearIllustration } from "@/components/bear-illustration";
 import type { AccountType } from "@/lib/account-type";
 import { cn } from "@/lib/utils";
@@ -57,8 +59,17 @@ export function SharedLedgerDashboard({
     byExpenseId.set(item.sharedExpenseId, list);
   }
   const eventGroups = [...byExpenseId.values()];
+  const latestSettledAt = (group: FlatSplitItem[]) =>
+    group.reduce((max, i) => ((i.settledAt ?? "") > max ? (i.settledAt ?? "") : max), "");
   const pendingEvents = eventGroups.filter((g) => g.some((i) => !i.isSettled));
   const doneEvents = eventGroups.filter((g) => g.every((i) => i.isSettled));
+  const today = todayInTaipeiString();
+  const settledToday = (group: FlatSplitItem[]) => {
+    const latest = latestSettledAt(group);
+    return latest !== "" && formatDateInTaipei(latest) === today;
+  };
+  const doneEventsToday = doneEvents.filter(settledToday);
+  const doneEventsOlder = doneEvents.filter((g) => !settledToday(g));
 
   // 依對象 view — for a long-running fixed counterparty (e.g. a couple
   // settling monthly), grouping by person and netting across every one of
@@ -74,14 +85,14 @@ export function SharedLedgerDashboard({
     byName.set(item.name, list);
   }
   const unsettledCount = (group: FlatSplitItem[]) => group.filter((i) => !i.isSettled).length;
-  const latestSettledAt = (group: FlatSplitItem[]) =>
-    group.reduce((max, i) => ((i.settledAt ?? "") > max ? (i.settledAt ?? "") : max), "");
   const pendingPeople = [...byName.entries()]
     .filter(([, group]) => unsettledCount(group) > 0)
     .sort((a, b) => unsettledCount(b[1]) - unsettledCount(a[1]));
   const settledPeople = [...byName.entries()]
     .filter(([, group]) => unsettledCount(group) === 0)
     .sort((a, b) => latestSettledAt(b[1]).localeCompare(latestSettledAt(a[1])));
+  const settledPeopleToday = settledPeople.filter(([, g]) => settledToday(g));
+  const settledPeopleOlder = settledPeople.filter(([, g]) => !settledToday(g));
 
   return (
     <div className="flex flex-col gap-6">
@@ -160,25 +171,22 @@ export function SharedLedgerDashboard({
               </div>
             </div>
           )}
-          {doneEvents.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                已結清（{doneEvents.length} 個事件）
-              </span>
-              <div className="flex flex-col divide-y rounded-2xl border bg-card opacity-70">
-                {doneEvents.map((group) => (
-                  <SplitEventCard
-                    key={group[0].sharedExpenseId}
-                    sharedExpenseId={group[0].sharedExpenseId}
-                    eventName={group[0].itemName}
-                    items={group}
-                    categories={categories}
-                    accounts={accounts}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          <SettledSection
+            label="已結清"
+            unit="個事件"
+            todayItems={doneEventsToday}
+            olderItems={doneEventsOlder}
+            getKey={(group) => group[0].sharedExpenseId}
+            renderItem={(group) => (
+              <SplitEventCard
+                sharedExpenseId={group[0].sharedExpenseId}
+                eventName={group[0].itemName}
+                items={group}
+                categories={categories}
+                accounts={accounts}
+              />
+            )}
+          />
         </>
       ) : (
         <>
@@ -204,26 +212,23 @@ export function SharedLedgerDashboard({
           ) : (
             <p className="py-2 text-center text-sm text-muted-foreground">目前沒有未結清的分帳對象。</p>
           )}
-          {settledPeople.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                已全部結清（{settledPeople.length}）
-              </span>
-              <div className="flex flex-col divide-y rounded-2xl border bg-card opacity-70">
-                {settledPeople.map(([name, groupItems]) => (
-                  <PersonGroupCard
-                    key={name}
-                    name={name}
-                    items={groupItems}
-                    categories={categories}
-                    accounts={accounts}
-                    dateFrom={dateFrom}
-                    dateTo={dateTo}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          <SettledSection
+            label="已全部結清"
+            unit="人"
+            todayItems={settledPeopleToday}
+            olderItems={settledPeopleOlder}
+            getKey={([name]) => name}
+            renderItem={([name, groupItems]) => (
+              <PersonGroupCard
+                name={name}
+                items={groupItems}
+                categories={categories}
+                accounts={accounts}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+              />
+            )}
+          />
         </>
       )}
 
