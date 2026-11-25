@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { addDays, format, parseISO, subDays } from "date-fns";
 import { db } from "@/db";
@@ -20,7 +20,7 @@ export default async function TripAddPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const trip = await getTrip(userId, id);
-  if (!trip) notFound();
+  if (!trip) redirect("/trips");
 
   const from = format(subDays(parseISO(trip.startDate), DAYS_BEFORE), "yyyy-MM-dd");
   const to = format(addDays(parseISO(trip.endDate), DAYS_AFTER), "yyyy-MM-dd");

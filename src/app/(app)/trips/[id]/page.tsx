@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
 import { isDevAdmin } from "@/lib/entitlements";
 import { getTrip, getTripTransactions, TRIPS_FOR_EVERYONE } from "@/lib/trips";
@@ -11,7 +11,9 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const trip = await getTrip(userId, id);
-  if (!trip) notFound();
+  // Just deleted (this page re-renders before the sheet moves on) or a
+  // stale link: back to the list rather than a 404.
+  if (!trip) redirect("/trips");
   const txs = await getTripTransactions(userId, id);
 
   return (
