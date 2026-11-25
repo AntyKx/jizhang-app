@@ -11,7 +11,7 @@ import {
   startOfYear,
 } from "date-fns";
 import { Capacitor } from "@capacitor/core";
-import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { getExportLink } from "@/app/(app)/data-export/actions";
 import { readPalette, subscribePalette } from "@/components/theme-palette";
@@ -20,6 +20,13 @@ import { track } from "@/lib/analytics/track";
 import { cn } from "@/lib/utils";
 
 type Unit = "month" | "year";
+
+// iOS home-screen web apps / Safari (not the Android app). iPadOS reports
+// itself as a Mac with touch.
+function isIosWeb() {
+  if (typeof navigator === "undefined" || Capacitor.isNativePlatform()) return false;
+  return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
 
 // Preview of the receipt PNG (/api/export/receipt) for a chosen month or
 // year, drawn in the current theme, plus a download. The Android WebView
@@ -54,18 +61,18 @@ export function ReceiptViewer({
   const label =
     unit === "year" ? format(start, "yyyy 年") : format(start, "yyyy 年 M 月");
 
-  // On phones (web/PWA) the button opens the system share sheet with the
-  // PNG — 「儲存影像」 puts it in the photo album. A plain <a download> in
-  // an iOS home-screen web app opens a viewer with no way back out (the
-  // user had to kill the app). The file is fetched as soon as the preview
+  // On iOS (web/PWA) the button opens the system share sheet with the PNG —
+  // 「儲存影像」 puts it in the photo album; a web page can't write to Photos
+  // any other way. A plain <a download> there opens a viewer with no way
+  // back out (the user had to kill the app), so iOS never gets one.
+  // Elsewhere on the web <a download> saves in place. The file is fetched as soon as the preview
   // has loaded, because iOS only allows share() straight from the tap — an
   // await on a network fetch in between loses that permission.
   const [shared, setShared] = useState<{ src: string; file: File } | null>(null);
   const shareFile = shared?.src === src ? shared.file : null;
   const [imageReady, setImageReady] = useState(false);
   useEffect(() => {
-    if (locked || !imageReady || Capacitor.isNativePlatform()) return;
-    if (typeof navigator.canShare !== "function" || navigator.maxTouchPoints === 0) return;
+    if (locked || !imageReady || !isIosWeb() || typeof navigator.canShare !== "function") return;
     let cancelled = false;
     fetch(src)
       .then((r) => (r.ok ? r.blob() : null))
@@ -98,17 +105,31 @@ export function ReceiptViewer({
     setAnchor(u === "year" ? startOfYear(anchor) : startOfMonth(anchor));
   }
 
+  // Success stays on this page (like FootLife's 上傳成功 line): the button
+  // turns into 已儲存 and a message fades in under it. Keyed by src, so
+  // switching month/year resets it.
+  const [savedSrc, setSavedSrc] = useState<string | null>(null);
+  const saved = savedSrc === src;
+
   async function handleDownload(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (shareFile) {
+    if (isIosWeb()) {
       e.preventDefault();
+      if (!shareFile) {
+        toast("收據還在準備，請稍等一下再按");
+        return;
+      }
       try {
         await navigator.share({ files: [shareFile] });
+        setSavedSrc(src);
       } catch {
         // Closing the share sheet rejects too; nothing to report.
       }
       return;
     }
-    if (!Capacitor.isNativePlatform()) return;
+    if (!Capacitor.isNativePlatform()) {
+      setSavedSrc(src);
+      return;
+    }
     e.preventDefault();
     try {
       window.location.href = await getExportLink("receipt", {
@@ -230,14 +251,24 @@ export function ReceiptViewer({
             href={`${src}&download=1`}
             download
             onClick={handleDownload}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground"
+            className={cn(
+              "inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors",
+              saved ? "bg-income/15 text-income" : "bg-primary text-primary-foreground",
+            )}
           >
-            <Download className="size-4" strokeWidth={1.75} />
-            {shareFile ? "存到相簿／分享" : "下載圖片"}
+            {saved ? <Check className="size-4" strokeWidth={2.5} /> : <Download className="size-4" strokeWidth={1.75} />}
+            {saved ? "已儲存" : "存到相簿"}
           </a>
-          <p className="text-center text-xs text-muted-foreground">
-            收據顏色會跟著你選的主題配色
-          </p>
+          {saved ? (
+            <p
+              role="status"
+              className="animate-in fade-in slide-in-from-bottom-1 text-center text-sm font-medium text-income duration-300"
+            >
+              儲存成功！{label}的收支收據已經存下來了
+            </p>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground">收據顏色會跟著你選的主題配色</p>
+          )}
         </>
       )}
     </div>
