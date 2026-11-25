@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   addMonths,
@@ -54,19 +54,60 @@ export function ReceiptViewer({
   const label =
     unit === "year" ? format(start, "yyyy 年") : format(start, "yyyy 年 M 月");
 
+  // On phones (web/PWA) the button opens the system share sheet with the
+  // PNG — 「儲存影像」 puts it in the photo album. A plain <a download> in
+  // an iOS home-screen web app opens a viewer with no way back out (the
+  // user had to kill the app). The file is fetched as soon as the preview
+  // has loaded, because iOS only allows share() straight from the tap — an
+  // await on a network fetch in between loses that permission.
+  const [shared, setShared] = useState<{ src: string; file: File } | null>(null);
+  const shareFile = shared?.src === src ? shared.file : null;
+  const [imageReady, setImageReady] = useState(false);
+  useEffect(() => {
+    if (locked || !imageReady || Capacitor.isNativePlatform()) return;
+    if (typeof navigator.canShare !== "function" || navigator.maxTouchPoints === 0) return;
+    let cancelled = false;
+    fetch(src)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) => {
+        if (cancelled || !blob) return;
+        const file = new File([blob], `小熊記帳本-${params.date.slice(0, unit === "year" ? 4 : 7)}.png`, {
+          type: "image/png",
+        });
+        if (navigator.canShare({ files: [file] })) setShared({ src, file });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // params.date/unit are derived from src.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, locked, imageReady]);
+
   function shift(dir: 1 | -1) {
     setLoading(true);
+    setImageReady(false);
     setAnchor((a) => (unit === "year" ? addYears(a, dir) : addMonths(a, dir)));
   }
 
   function pickUnit(u: Unit) {
     if (u === unit) return;
     setLoading(true);
+    setImageReady(false);
     setUnit(u);
     setAnchor(u === "year" ? startOfYear(anchor) : startOfMonth(anchor));
   }
 
   async function handleDownload(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (shareFile) {
+      e.preventDefault();
+      try {
+        await navigator.share({ files: [shareFile] });
+      } catch {
+        // Closing the share sheet rejects too; nothing to report.
+      }
+      return;
+    }
     if (!Capacitor.isNativePlatform()) return;
     e.preventDefault();
     try {
@@ -137,7 +178,10 @@ export function ReceiptViewer({
           key={src}
           src={src}
           alt={`${label}收支收據`}
-          onLoad={() => setLoading(false)}
+          onLoad={() => {
+            setLoading(false);
+            setImageReady(true);
+          }}
           onError={() => {
             setLoading(false);
             toast.error("收據產生失敗，請稍後再試");
@@ -189,7 +233,7 @@ export function ReceiptViewer({
             className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground"
           >
             <Download className="size-4" strokeWidth={1.75} />
-            下載圖片
+            {shareFile ? "存到相簿／分享" : "下載圖片"}
           </a>
           <p className="text-center text-xs text-muted-foreground">
             收據顏色會跟著你選的主題配色

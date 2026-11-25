@@ -198,7 +198,9 @@ export async function renderReceipt(range: StatsRange, data: ReceiptData, varian
       height,
       fonts,
       headers: {
-        "Cache-Control": "private, no-store",
+        // Short private cache: the viewer re-fetches the image it just showed
+        // to hand it to the share sheet, and that should not re-render.
+        "Cache-Control": "private, max-age=300",
         ...(download ? { "Content-Disposition": `attachment; filename="${filename}"` } : {}),
       },
     },
