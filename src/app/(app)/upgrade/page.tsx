@@ -18,6 +18,7 @@ const featureFromLabel: Record<string, string> = {
   shared: "新增分帳",
   accounts: "多個帳戶",
   "monthly-report": "小熊月報分析",
+  receipt: "收支收據",
   themes: "主題配色",
 };
 

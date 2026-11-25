@@ -1,0 +1,95 @@
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { db } from "@/db";
+import { categories, transactions } from "@/db/schema";
+import type { StatsRange } from "@/lib/stats/range";
+
+// 收支收據 — one month or one year of income/expense squeezed into a single
+// shareable picture (rendered by /api/export/receipt). Plain sums, no AI.
+
+// Dev account only until tested on real data; flip to open it to every
+// unlocked user (/receipt and its link on /data-export both follow it).
+export const RECEIPT_FOR_EVERYONE = false;
+
+export type ReceiptLine = { name: string; amount: number };
+export type ReceiptMonth = { month: number; income: number; expense: number };
+
+export type ReceiptData = {
+  expenseTotal: number;
+  incomeTotal: number;
+  expenseLines: ReceiptLine[];
+  incomeLines: ReceiptLine[];
+  txCount: number;
+  // Year receipts only: one row per month, Jan–Dec.
+  months: ReceiptMonth[] | null;
+};
+
+// Beyond this many categories the rest fold into one "其他 N 項" line, so
+// the picture stays a readable length.
+const MAX_LINES = { expense: 8, income: 5 } as const;
+
+function toLines(totals: Map<string, number>, max: number): ReceiptLine[] {
+  // A split reimbursement is a negative expense in the original category, so
+  // a category can net to ≤ 0 in a month; leave those off the list (same as
+  // the stats donut) — the total above still includes them.
+  const sorted = [...totals.entries()]
+    .filter(([, amount]) => amount > 0.005)
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, amount]) => ({ name, amount }));
+  if (sorted.length <= max) return sorted;
+  const kept = sorted.slice(0, max - 1);
+  const rest = sorted.slice(max - 1);
+  kept.push({ name: `其他 ${rest.length} 項`, amount: rest.reduce((s, l) => s + l.amount, 0) });
+  return kept;
+}
+
+export async function getReceiptData(userId: string, range: StatsRange): Promise<ReceiptData> {
+  const rows = await db
+    .select({
+      type: transactions.type,
+      amount: transactions.amount,
+      exchangeRate: transactions.exchangeRate,
+      occurredAt: transactions.occurredAt,
+      categoryName: categories.name,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        inArray(transactions.type, ["income", "expense"]),
+        gte(transactions.occurredAt, range.startStr),
+        lte(transactions.occurredAt, range.endStr),
+      ),
+    );
+
+  const expenseByCat = new Map<string, number>();
+  const incomeByCat = new Map<string, number>();
+  const months: ReceiptMonth[] | null =
+    range.unit === "year" ? Array.from({ length: 12 }, (_, i) => ({ month: i + 1, income: 0, expense: 0 })) : null;
+  let expenseTotal = 0;
+  let incomeTotal = 0;
+
+  for (const r of rows) {
+    const amount = Number(r.amount) * Number(r.exchangeRate);
+    const name = r.categoryName ?? "未分類";
+    const bucket = months?.[Number(r.occurredAt.slice(5, 7)) - 1];
+    if (r.type === "expense") {
+      expenseTotal += amount;
+      expenseByCat.set(name, (expenseByCat.get(name) ?? 0) + amount);
+      if (bucket) bucket.expense += amount;
+    } else {
+      incomeTotal += amount;
+      incomeByCat.set(name, (incomeByCat.get(name) ?? 0) + amount);
+      if (bucket) bucket.income += amount;
+    }
+  }
+
+  return {
+    expenseTotal,
+    incomeTotal,
+    expenseLines: toLines(expenseByCat, MAX_LINES.expense),
+    incomeLines: toLines(incomeByCat, MAX_LINES.income),
+    txCount: rows.length,
+    months,
+  };
+}

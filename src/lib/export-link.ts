@@ -5,7 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 // link there did nothing at all. Instead the app asks for a short-lived
 // signed link and hands it to the phone's browser, which has no Clerk
 // session — the token stands in for one, for this user and this one export.
-export const EXPORT_KINDS = ["csv", "xlsx", "monthly-report", "backup"] as const;
+export const EXPORT_KINDS = ["csv", "xlsx", "monthly-report", "backup", "receipt"] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
 
 const TTL_MS = 5 * 60 * 1000;

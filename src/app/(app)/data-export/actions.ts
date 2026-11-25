@@ -286,8 +286,11 @@ export async function restoreFromSnapshot(day: string) {
 // from (see lib/export-link.ts). On bearledger.app rather than the app's own
 // host, because Capacitor keeps navigations to its own host inside the
 // WebView — which is exactly where downloads don't work.
-export async function getExportLink(kind: ExportKind) {
+// `params` carries the export's own options (the receipt's period/theme);
+// the token only vouches for who and which kind.
+export async function getExportLink(kind: ExportKind, params?: Record<string, string>) {
   const userId = await requireUserId();
   if (!EXPORT_KINDS.includes(kind)) throw new Error("invalid export");
-  return `https://bearledger.app/api/export/${kind}?t=${signExportToken(userId, kind)}`;
+  const query = new URLSearchParams({ ...params, t: signExportToken(userId, kind) });
+  return `https://bearledger.app/api/export/${kind}?${query}`;
 }
