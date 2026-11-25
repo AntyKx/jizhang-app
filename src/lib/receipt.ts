@@ -42,6 +42,37 @@ function toLines(totals: Map<string, number>, max: number): ReceiptLine[] {
   return kept;
 }
 
+// What a locked user sees on /receipt: made-up numbers, so the picture
+// shows what they'd get without handing out the paid export itself.
+export function sampleReceiptData(range: StatsRange): ReceiptData {
+  const expenseLines = [
+    { name: "餐飲", amount: 9860 },
+    { name: "購物", amount: 5420 },
+    { name: "居家", amount: 4200 },
+    { name: "交通", amount: 2380 },
+    { name: "娛樂", amount: 1650 },
+    { name: "醫療", amount: 580 },
+  ];
+  const incomeLines = [
+    { name: "薪資", amount: 42000 },
+    { name: "獎金", amount: 3000 },
+  ];
+  const scale = range.unit === "year" ? 12 : 1;
+  const times = (lines: ReceiptLine[]) => lines.map((l) => ({ ...l, amount: l.amount * scale }));
+  const sum = (lines: ReceiptLine[]) => lines.reduce((s, l) => s + l.amount, 0) * scale;
+  return {
+    expenseTotal: sum(expenseLines),
+    incomeTotal: sum(incomeLines),
+    expenseLines: times(expenseLines),
+    incomeLines: times(incomeLines),
+    txCount: 58 * scale,
+    months:
+      range.unit === "year"
+        ? Array.from({ length: 12 }, (_, i) => ({ month: i + 1, income: 45000, expense: 22000 + ((i * 3700) % 9000) }))
+        : null,
+  };
+}
+
 export async function getReceiptData(userId: string, range: StatsRange): Promise<ReceiptData> {
   const rows = await db
     .select({

@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { format } from "date-fns";
-import { CalendarRange, FileSpreadsheet, FileText, Lock, ReceiptText } from "lucide-react";
+import { CalendarRange, FileSpreadsheet, FileText, Lock } from "lucide-react";
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
-import { hasCoreAccess, isDevAdmin } from "@/lib/entitlements";
-import { RECEIPT_FOR_EVERYONE } from "@/lib/receipt";
+import { hasCoreAccess } from "@/lib/entitlements";
 import { listSnapshots, retentionCutoff, retentionDaysFor, PAID_RETENTION_DAYS } from "@/lib/backup-snapshots";
 import { getTodayInTaipei } from "@/lib/date";
 import { buttonVariants } from "@/components/ui/button";
@@ -78,15 +77,6 @@ export default async function DataExportPage() {
               <CalendarRange className="size-4" strokeWidth={1.75} />
               匯出本月月報（Excel）
             </ExportLink>
-            {(RECEIPT_FOR_EVERYONE || isDevAdmin(userId)) && (
-              <Link
-                href="/receipt"
-                className={cn(buttonVariants({ variant: "outline" }), "h-auto w-full justify-start gap-2.5 py-2.5")}
-              >
-                <ReceiptText className="size-4" strokeWidth={1.75} />
-                收支收據（月／年，存成圖片）
-              </Link>
-            )}
           </>
         ) : (
           <Link

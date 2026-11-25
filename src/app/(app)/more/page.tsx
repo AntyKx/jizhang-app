@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { type LucideIcon, BookOpen, ChartNoAxesColumn, DatabaseBackup, FileText, HeartHandshake, Lock, PiggyBank, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Tags, UserCog, Wrench } from "lucide-react";
+import { type LucideIcon, BookOpen, ChartNoAxesColumn, DatabaseBackup, FileText, HeartHandshake, Lock, PiggyBank, Receipt, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Tags, UserCog, Wrench } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { hasCoreAccess, isDevAdmin } from "@/lib/entitlements";
+import { RECEIPT_FOR_EVERYONE } from "@/lib/receipt";
 import { PageHeader, SectionTitle } from "@/components/page-header";
 import { ThemesNewBadge } from "@/components/themes-news";
 
@@ -15,6 +16,7 @@ const groups: { title: string; links: MoreLink[] }[] = [
     title: "記帳工具",
     links: [
       { href: "/transactions", Icon: ReceiptText, label: "所有交易", desc: "搜尋、篩選完整交易紀錄" },
+      { href: "/receipt", Icon: Receipt, label: "收支收據", desc: "每月／每年收支整理成一張圖，存下來或分享", lockable: true },
       { href: "/shared", Icon: HeartHandshake, label: "分帳", desc: "跟另一半平分的支出、結算紀錄", lockable: true },
       { href: "/budgets", Icon: ChartNoAxesColumn, label: "預算", desc: "設定每月分類花費上限" },
       { href: "/goals", Icon: PiggyBank, label: "儲蓄目標", desc: "為想要的東西存錢" },
@@ -52,7 +54,7 @@ export default async function MorePage() {
         <section key={group.title} className="flex flex-col gap-1">
           <SectionTitle>{group.title}</SectionTitle>
           <div className="flex flex-col divide-y">
-            {group.links.map(({ href, Icon, label, desc, lockable }) => (
+            {group.links.filter((l) => l.href !== "/receipt" || RECEIPT_FOR_EVERYONE || showDevTools).map(({ href, Icon, label, desc, lockable }) => (
               <Link
                 key={href}
                 href={href}
