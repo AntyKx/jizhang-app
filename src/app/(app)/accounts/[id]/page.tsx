@@ -63,6 +63,7 @@ export default async function AccountDetailPage({
           accountId: transactions.accountId,
           sharedExpenseParticipants: sharedExpenses.participants,
           linkedSharedExpenseId: transactions.linkedSharedExpenseId,
+        tripId: transactions.tripId,
           settlementGroupLabel: originExpense.name,
         })
         .from(transactions)

@@ -9,6 +9,7 @@ import { DueSubscriptionsSection } from "@/components/record/due-subscriptions-s
 import { TrialReminderSection } from "@/components/record/trial-reminder-section";
 import { MonthlyReportSection } from "@/components/record/monthly-report-section";
 import { TodayTransactionsSection } from "@/components/record/today-transactions-section";
+import { TripTodaySection } from "@/components/trips/trip-today-section";
 import { Reveal } from "@/components/motion/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -71,6 +72,10 @@ export default async function RecordPage({
 
       <Suspense fallback={null}>
         <DueSubscriptionsSection userId={userId} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <TripTodaySection userId={userId} />
       </Suspense>
 
       <Reveal>

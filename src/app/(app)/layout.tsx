@@ -3,7 +3,9 @@ import { GlobalQuickAddFab } from "@/components/global-quick-add-fab";
 import { ScrollResetOnNavigate } from "@/components/scroll-reset-on-navigate";
 import { CoreAccessProvider } from "@/components/core-access-context";
 import { requireUserId } from "@/lib/auth";
-import { getCoreAccess } from "@/lib/entitlements";
+import { getCoreAccess, isDevAdmin } from "@/lib/entitlements";
+import { listTripsLite, TRIPS_FOR_EVERYONE } from "@/lib/trips";
+import { TripsProvider } from "@/components/trips/trips-context";
 import { getQuickAddContext } from "@/lib/quick-add-context";
 import { getOnboardingState } from "@/lib/onboarding";
 import { WelcomeGate } from "@/components/onboarding/welcome-gate";
@@ -16,14 +18,17 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const userId = await requireUserId();
-  const [{ unlocked, trialing }, quickAddContext, onboarding] = await Promise.all([
+  const tripsOn = TRIPS_FOR_EVERYONE || isDevAdmin(userId);
+  const [{ unlocked, trialing }, quickAddContext, onboarding, userTrips] = await Promise.all([
     getCoreAccess(userId),
     getQuickAddContext(userId),
     getOnboardingState(userId),
+    tripsOn ? listTripsLite(userId) : [],
   ]);
 
   return (
     <CoreAccessProvider unlocked={unlocked} trialing={trialing}>
+    <TripsProvider trips={userTrips}>
     {/* body (src/app/layout.tsx) already pads the top by the safe area, so
         a full 100dvh here made every page that much taller than the screen
         — short pages could still be dragged up with nothing below. */}
@@ -43,6 +48,7 @@ export default async function AppLayout({
       <MainNav />
       {onboarding.needsWelcome ? <WelcomeGate /> : <ThemesAnnouncement />}
     </div>
+    </TripsProvider>
     </CoreAccessProvider>
   );
 }

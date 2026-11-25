@@ -4,6 +4,7 @@ import { userSettings } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
 import { isDevAdmin, isTrialActive, trialDaysRemaining } from "@/lib/entitlements";
 import { RECEIPT_FOR_EVERYONE } from "@/lib/receipt";
+import { TRIPS_FOR_EVERYONE } from "@/lib/trips";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CoreUnlockCta } from "@/components/upgrade/core-unlock-cta";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ const featureFromLabel: Record<string, string> = {
   accounts: "多個帳戶",
   "monthly-report": "小熊月報分析",
   receipt: "收支收據",
+  trips: "建立更多旅程",
   themes: "主題配色",
 };
 
@@ -47,6 +49,8 @@ const comparisonRows: { label: string; free: string | boolean; unlocked: string 
   { label: "匯出 CSV／Excel／月報", free: false, unlocked: true },
   // Gate: /receipt (sample only when locked) + /api/export/receipt.
   { label: "收支收據（月／年存成圖片）", free: "只看範例", unlocked: true },
+  // Gate: FREE_TRIP_LIMIT in lib/trips.ts, enforced by trips/actions.ts createTrip.
+  { label: "旅程記帳", free: "1 個旅程", unlocked: "不限" },
   { label: "一句話記帳（文字／語音）", free: "每月 20 次", unlocked: "每月 120 次" },
   { label: "收據辨識", free: "每月 5 張", unlocked: "每月 30 張" },
   { label: "雲端備份還原", free: "近 7 天", unlocked: "近 30 天" },
@@ -70,7 +74,10 @@ export default async function UpgradePage({
   // 收支收據 is still dev-account-only; don't advertise it to everyone yet.
   const showReceipt = RECEIPT_FOR_EVERYONE || isDevAdmin(userId);
   const visibleHighlights = highlights.filter((h) => showReceipt || h.title !== "收支收據");
-  const visibleRows = comparisonRows.filter((r) => showReceipt || !r.label.startsWith("收支收據"));
+  const showTrips = TRIPS_FOR_EVERYONE || isDevAdmin(userId);
+  const visibleRows = comparisonRows.filter(
+    (r) => (showReceipt || !r.label.startsWith("收支收據")) && (showTrips || r.label !== "旅程記帳"),
+  );
 
   const [settings] = await db
     .select({

@@ -16,6 +16,7 @@ type DeletedTransaction = {
   occurredAt: string;
   isSharedExpense: boolean;
   splitParticipants: { name: string; amount: string }[];
+  tripId?: string | null;
 };
 
 // "已刪除" toast with a 復原 action. Deleting was the one destructive step
@@ -38,6 +39,7 @@ export function toastDeletedTransaction(item: DeletedTransaction, refresh: () =>
           note: item.note ?? undefined,
           merchant: item.merchant ?? undefined,
           occurredAt: item.occurredAt,
+          tripId: item.tripId,
           splitParticipants:
             item.type === "expense" && item.isSharedExpense && item.splitParticipants.length > 0
               ? item.splitParticipants.map((p) => ({ name: p.name, amount: Number(p.amount) }))

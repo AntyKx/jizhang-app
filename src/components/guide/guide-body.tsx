@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   LineChart,
   PiggyBank,
+  Plane,
   Receipt,
   Pointer,
   RefreshCw,
@@ -45,7 +46,7 @@ const gestures: { Icon: typeof Hand; gesture: string; what: string }[] = [
 // The whole /guide body, shared by the real page and the design preview.
 // Every section links back to its feature ("前往…") and has an `id` so other
 // pages can deep-link straight into it (/guide#budgets).
-export function GuideBody() {
+export function GuideBody({ showTrips = false }: { showTrips?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-3">
       <GuideSection id="faq" icon={<CircleHelp {...iconProps} />} title="常見問題" summary="試用、換手機、恢復購買" defaultOpen>
@@ -119,6 +120,18 @@ export function GuideBody() {
       <GuideSection id="stats" icon={<LineChart {...iconProps} />} title="統計" summary="錢花去哪了" bear="reports" href="/stats">
         <p>看每月收支、分類占比、長期趨勢，點分類可以看到店家。</p>
       </GuideSection>
+
+      {showTrips && (
+        <GuideSection id="trips" icon={<Plane {...iconProps} />} title="旅程" summary="一趟旅行花多少" href="/trips">
+          <ul>
+            <li>建立旅程（名稱、出發和回程日期），旅行期間記的帳會自動加進去，記帳時也能改選或「不加入」。</li>
+            <li>出發前買的票、訂的房：記帳時選這趟旅程，會算在「出發前」。</li>
+            <li>以前記好的帳，到旅程裡按「加入以前的交易」勾一勾就好。</li>
+            <li>住宿退款、朋友還錢記成收入並加入旅程，會從這趟的花費扣掉。</li>
+          </ul>
+          <p className="text-muted-foreground">旅程的花費一樣算在每月支出和預算裡。免費版可以建立 1 個旅程，解鎖後不限數量。</p>
+        </GuideSection>
+      )}
 
       <GuideSection id="receipt" icon={<Receipt {...iconProps} />} title="收支收據" summary="一個月、一年收支變一張圖" bear="receipt" href="/receipt">
         <ul>

@@ -8,6 +8,7 @@ import {
   savingsGoals,
   sharedExpenses,
   transactions,
+  trips,
   userSettings,
 } from "@/db/schema";
 
@@ -26,6 +27,7 @@ export async function buildBackup(userId: string) {
     userSavingsGoals,
     userSharedExpenses,
     settingsRows,
+    userTrips,
   ] = await Promise.all([
     db
       .select({
@@ -96,6 +98,7 @@ export async function buildBackup(userId: string) {
         // grouped in lists after a restore), and when the row was entered
         // (same-day ordering, and the paging tiebreaker).
         linkedSharedExpenseId: transactions.linkedSharedExpenseId,
+        tripId: transactions.tripId,
         createdAt: transactions.createdAt,
       })
       .from(transactions)
@@ -142,6 +145,17 @@ export async function buildBackup(userId: string) {
       })
       .from(userSettings)
       .where(eq(userSettings.userId, userId)),
+    db
+      .select({
+        id: trips.id,
+        name: trips.name,
+        place: trips.place,
+        startDate: trips.startDate,
+        endDate: trips.endDate,
+        color: trips.color,
+      })
+      .from(trips)
+      .where(eq(trips.userId, userId)),
   ]);
 
   const backup = {
@@ -154,6 +168,7 @@ export async function buildBackup(userId: string) {
     budgets: userBudgets,
     savingsGoals: userSavingsGoals,
     sharedExpenses: userSharedExpenses,
+    trips: userTrips,
     settings: settingsRows[0] ?? null,
   };
 

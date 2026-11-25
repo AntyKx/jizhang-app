@@ -5,6 +5,7 @@ import { eq, and, inArray, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, categories, sharedExpenses, transactions } from "@/db/schema";
+import { resolveTripId } from "@/lib/trip-assign";
 import { requireUserId } from "@/lib/auth";
 import { hasCoreAccess } from "@/lib/entitlements";
 import { ownedCategoryId } from "@/lib/category";
@@ -70,6 +71,7 @@ const createTransactionSchema = z.object({
   // group (see src/lib/transactions/group-settlements.ts).
   linkedSharedExpenseId: z.string().uuid().optional(),
   invoiceNumber: z.string().regex(/^[A-Z]{2}\d{8}$/).optional(),
+  tripId: z.string().uuid().nullable().optional(),
 });
 
 export async function createTransaction(input: {
@@ -91,6 +93,9 @@ export async function createTransaction(input: {
   linkedSharedExpenseId?: string;
   // From a scanned e-invoice QR code; the same invoice can't be recorded twice.
   invoiceNumber?: string;
+  // 旅程: an id, null for "not part of a trip", or left out to file it
+  // under whichever trip covers occurredAt (see resolveTripId).
+  tripId?: string | null;
 }) {
   const userId = await requireUserId();
   const parsed = createTransactionSchema.parse(input);
@@ -121,6 +126,7 @@ export async function createTransaction(input: {
 
   const exchangeRate = await tryExchangeRate(ownedAccount.currency, parsed.occurredAt);
   if (isFail(exchangeRate)) return exchangeRate;
+  const tripId = await resolveTripId(userId, parsed.tripId, parsed.occurredAt);
 
   const delta = parsed.type === "expense" ? -parsed.amount : parsed.amount;
   // Generated up front (instead of relying on the DB default) so the shared-
@@ -143,6 +149,7 @@ export async function createTransaction(input: {
       occurredAt: parsed.occurredAt,
       linkedSharedExpenseId,
       invoiceNumber: parsed.invoiceNumber,
+      tripId,
     })
     .returning({ id: transactions.id });
   const updateAccountBalance = db
@@ -281,6 +288,7 @@ const updateTransactionSchema = z.object({
   merchant: z.string().max(100).nullable(),
   occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   splitParticipants: z.array(splitParticipantInputSchema).max(20).optional(),
+  tripId: z.string().uuid().nullable().optional(),
 });
 
 export async function updateTransaction(input: {
@@ -294,6 +302,8 @@ export async function updateTransaction(input: {
   merchant: string | null;
   occurredAt: string;
   splitParticipants?: { name: string; amount: number }[];
+  // Left out = keep the row's current trip.
+  tripId?: string | null;
 }) {
   const userId = await requireUserId();
   const parsed = updateTransactionSchema.parse(input);
@@ -326,6 +336,7 @@ export async function updateTransaction(input: {
 
   const exchangeRate = await tryExchangeRate(ownedAccount.currency, parsed.occurredAt);
   if (isFail(exchangeRate)) return exchangeRate;
+  const tripId = parsed.tripId === undefined ? existing.tripId : await resolveTripId(userId, parsed.tripId, parsed.occurredAt);
 
   // A settled split-ledger entry already has a reimbursement transaction
   // recorded against the original amount/category — letting the source
@@ -354,6 +365,7 @@ export async function updateTransaction(input: {
       note: parsed.note,
       merchant: parsed.merchant,
       occurredAt: parsed.occurredAt,
+      tripId,
     })
     .where(and(eq(transactions.id, parsed.id), eq(transactions.userId, userId)));
   const updateOldAccountBalance = db
@@ -524,6 +536,7 @@ export async function duplicateTransaction(transactionId: string) {
         note: existing.note,
         merchant: existing.merchant,
         occurredAt: existing.occurredAt,
+        tripId: existing.tripId,
       })
       .returning({ id: transactions.id }),
     db
@@ -618,6 +631,7 @@ export async function loadMoreTransactions(cursor: TransactionsCursor | null, fi
         accountId: transactions.accountId,
         sharedExpenseParticipants: sharedExpenses.participants,
         linkedSharedExpenseId: transactions.linkedSharedExpenseId,
+        tripId: transactions.tripId,
         settlementGroupLabel: originExpense.name,
       })
       .from(transactions)

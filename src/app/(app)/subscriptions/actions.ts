@@ -232,6 +232,8 @@ export async function postRecurringOccurrence(ruleId: string) {
     accountId: rule.accountId,
     note: rule.name,
     occurredAt: rule.nextOccurrence,
+    // A subscription that comes due mid-trip isn't trip spending.
+    tripId: null,
   });
   if (isFail(created)) return created;
 

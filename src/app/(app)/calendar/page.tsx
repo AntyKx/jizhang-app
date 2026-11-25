@@ -60,6 +60,7 @@ export default async function CalendarPage({
         accountName: accounts.name,
         sharedExpenseParticipants: sharedExpenses.participants,
         linkedSharedExpenseId: transactions.linkedSharedExpenseId,
+        tripId: transactions.tripId,
         settlementGroupLabel: originExpense.name,
       })
       .from(transactions)

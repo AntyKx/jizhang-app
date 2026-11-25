@@ -79,6 +79,7 @@ export const backupSchema = z.object({
       invoiceNumber: z.string().nullable().optional(),
       // Optional: absent in backups made before these were exported.
       linkedSharedExpenseId: z.string().uuid().nullable().optional(),
+      tripId: z.string().uuid().nullable().optional(),
       createdAt: z.string().datetime().optional(),
     }),
   ),
@@ -102,6 +103,19 @@ export const backupSchema = z.object({
       isCompleted: z.boolean(),
     }),
   ),
+  // Optional: backups made before 旅程 existed don't have it.
+  trips: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        name: z.string(),
+        place: z.string().nullable(),
+        startDate: z.string(),
+        endDate: z.string(),
+        color: z.string(),
+      }),
+    )
+    .optional(),
   sharedExpenses: z.array(
     z.object({
       id: z.string().uuid(),

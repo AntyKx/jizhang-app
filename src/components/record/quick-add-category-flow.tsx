@@ -23,6 +23,7 @@ import { type PaymentMethod } from "@/lib/payment-methods";
 import { accountTypeToPaymentMethod } from "@/lib/account-type";
 import { PaymentMethodField } from "@/components/record/payment-method-field";
 import { todayInTaipeiString } from "@/lib/date";
+import { TripField, useEffectiveTripId, type TripChoice } from "@/components/trips/trip-field";
 import { cn } from "@/lib/utils";
 import type { QuickAddAccount, QuickAddCategory } from "@/lib/quick-add-context";
 import { AccountChips } from "@/components/accounts/account-chips";
@@ -112,6 +113,8 @@ export function QuickAddCategoryFlow({
     accountTypeToPaymentMethod[accounts.find((a) => a.id === initialAccountId)?.type ?? "cash"],
   );
   const [occurredAt, setOccurredAt] = useState(defaultDate ?? todayInTaipeiString());
+  const [tripChoice, setTripChoice] = useState<TripChoice>("auto");
+  const tripId = useEffectiveTripId(tripChoice, occurredAt);
   const [pending, startTransition] = useTransition();
 
   // "分帳" reuses the expense category list — 分類就照支出設定的分類.
@@ -156,6 +159,7 @@ export function QuickAddCategoryFlow({
     // either direction (我付的/對方付的) is still just this toggle turned on,
     // decided inside SplitExpenseField itself.
     setIsSharedExpense(tab === "shared");
+    setTripChoice("auto");
     setAmountSheetOpen(true);
   }
 
@@ -223,6 +227,7 @@ export function QuickAddCategoryFlow({
         accountId,
         note: note || undefined,
         occurredAt,
+        tripId,
         splitParticipants:
           selected.type === "expense" && tab === "shared" && isSharedExpense
             ? splitParticipants.map((p) => ({ name: p.name, amount: Number(p.amount) }))
@@ -481,6 +486,8 @@ export function QuickAddCategoryFlow({
                   onChange={(e) => setOccurredAt(e.target.value)}
                 />
               </div>
+
+              {!isTheirs && <TripField date={occurredAt} choice={tripChoice} onChoice={setTripChoice} />}
 
               <div className="flex gap-2 pb-2">
                 <Button variant="ghost" className="flex-1" onClick={() => setAmountSheetOpen(false)}>

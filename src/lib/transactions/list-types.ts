@@ -29,6 +29,7 @@ export type RegularItem = {
   // form.
   linkedSharedExpenseId: string | null;
   settlementGroupLabel: string | null;
+  tripId: string | null;
 };
 
 export type TransferListItem = {

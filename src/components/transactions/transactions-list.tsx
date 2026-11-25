@@ -8,6 +8,7 @@ import { format, parse } from "date-fns";
 import { ChevronDown, Repeat2, Scale, Trash2 } from "lucide-react";
 import { CategoryIconBadge } from "@/components/category-icon";
 import { CategoryPill } from "@/components/transactions/category-pill";
+import { TripTag } from "@/components/trips/trip-field";
 import { OTHER_COLOR } from "@/components/stats/chart-colors";
 import { BearIllustration } from "@/components/bear-illustration";
 import { Button } from "@/components/ui/button";
@@ -198,6 +199,7 @@ function RegularRow({
               {item.categoryName && (
                 <CategoryPill name={item.categoryName} color={item.categoryColor ?? OTHER_COLOR} />
               )}
+              <TripTag tripId={item.tripId} />
               <PaymentMethodIcon method={item.paymentMethod} className="text-muted-foreground" />
             </div>
             <span className="truncate text-muted-foreground text-xs">
@@ -452,6 +454,7 @@ export function TransactionsList({
         isSharedExpense: selected.isSharedExpense,
         splitParticipants: selected.splitParticipants,
         splitLocked: selected.splitLocked,
+        tripId: selected.tripId,
       }
     : null;
 

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Copy, Trash2 } from "lucide-react";
 import { CategoryIconBadge } from "@/components/category-icon";
 import { CategoryPill } from "@/components/transactions/category-pill";
+import { TripTag } from "@/components/trips/trip-field";
 import { OTHER_COLOR } from "@/components/stats/chart-colors";
 import {
   EditTransactionDialog,
@@ -49,6 +50,7 @@ export type TodayTransaction = {
   // user-facing form.
   linkedSharedExpenseId: string | null;
   settlementGroupLabel: string | null;
+  tripId: string | null;
 };
 
 export function TodayTransactionRow({
@@ -109,6 +111,7 @@ export function TodayTransactionRow({
     isSharedExpense: t.isSharedExpense,
     splitParticipants: t.splitParticipants,
     splitLocked: t.splitLocked,
+    tripId: t.tripId,
   };
 
   // The title falls back to merchant -> note -> category, so a note never
@@ -164,6 +167,7 @@ export function TodayTransactionRow({
               <span className="min-w-0 truncate text-sm">{t.merchant || t.note || t.categoryName || "（無備註）"}</span>
               <div className="flex min-w-0 items-center gap-1.5">
                 {t.categoryName && <CategoryPill name={t.categoryName} color={t.categoryColor ?? OTHER_COLOR} />}
+                <TripTag tripId={t.tripId} />
                 <span className="min-w-0 truncate text-xs text-muted-foreground">{secondaryParts.join("・")}</span>
               </div>
             </div>

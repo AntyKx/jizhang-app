@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { TripField, useEffectiveTripId, type TripChoice } from "@/components/trips/trip-field";
 import { toast } from "sonner";
 import { BottomSheet, BottomSheetContent, BottomSheetTitle } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export type EditableTransaction = {
   // changing amounts now would desync from the reimbursement already
   // recorded against them.
   splitLocked: boolean;
+  tripId: string | null;
 };
 
 export function EditTransactionDialog({
@@ -64,6 +66,9 @@ export function EditTransactionDialog({
   const [accountId, setAccountId] = useState("");
   const [note, setNote] = useState("");
   const [occurredAt, setOccurredAt] = useState("");
+  // Editing keeps the row's own trip (never "auto"), whatever its date.
+  const [tripChoice, setTripChoice] = useState<TripChoice>(null);
+  const tripId = useEffectiveTripId(tripChoice, occurredAt);
   const [isSharedExpense, setIsSharedExpense] = useState(false);
   const [splitParticipants, setSplitParticipants] = useState<SplitParticipantDraft[]>([]);
   const [splitLocked, setSplitLocked] = useState(false);
@@ -97,6 +102,7 @@ export function EditTransactionDialog({
       setAccountId(transaction.accountId);
       setNote(transaction.note ?? "");
       setOccurredAt(transaction.occurredAt);
+      setTripChoice(transaction.tripId);
       setIsSharedExpense(transaction.isSharedExpense);
       setSplitParticipants(transaction.splitParticipants);
       setSplitLocked(transaction.splitLocked);
@@ -126,6 +132,7 @@ export function EditTransactionDialog({
         merchant: transaction.merchant,
         note: note || null,
         occurredAt,
+        tripId,
         splitParticipants:
           type === "expense" && isSharedExpense
             ? splitParticipants.map((p) => ({ name: p.name, amount: Number(p.amount) }))
@@ -241,6 +248,8 @@ export function EditTransactionDialog({
               onChange={(e) => setOccurredAt(e.target.value)}
             />
           </div>
+
+          {occurredAt && <TripField date={occurredAt} choice={tripChoice} onChoice={setTripChoice} />}
         </div>
 
         {confirmingDelete ? (

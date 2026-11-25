@@ -16,6 +16,7 @@ import {
   transactions,
   uiEvents,
   userSettings,
+  trips,
 } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
 import { EXPORT_KINDS, signExportToken, type ExportKind } from "@/lib/export-link";
@@ -39,6 +40,7 @@ function deleteLedgerContent(userId: string) {
   return [
     db.delete(sharedExpenses).where(eq(sharedExpenses.userId, userId)),
     db.delete(transactions).where(eq(transactions.userId, userId)),
+    db.delete(trips).where(eq(trips.userId, userId)),
     db.delete(recurringRules).where(eq(recurringRules.userId, userId)),
     db.delete(budgets).where(eq(budgets.userId, userId)),
     db.delete(savingsGoals).where(eq(savingsGoals.userId, userId)),
@@ -114,12 +116,18 @@ async function applyBackup(userId: string, parsed: Backup) {
   const ops: BatchItem<"pg">[] = [
     db.delete(sharedExpenses).where(eq(sharedExpenses.userId, userId)),
     db.delete(transactions).where(eq(transactions.userId, userId)),
+    db.delete(trips).where(eq(trips.userId, userId)),
     db.delete(recurringRules).where(eq(recurringRules.userId, userId)),
     db.delete(budgets).where(eq(budgets.userId, userId)),
     db.delete(savingsGoals).where(eq(savingsGoals.userId, userId)),
     db.delete(accounts).where(eq(accounts.userId, userId)),
     db.delete(categories).where(eq(categories.userId, userId)),
   ];
+  const restoredTrips = parsed.trips ?? [];
+  const restoredTripIds = new Set(restoredTrips.map((t) => t.id));
+  if (restoredTrips.length > 0) {
+    ops.push(db.insert(trips).values(restoredTrips.map((t) => ({ ...t, userId }))));
+  }
 
   if (parsed.categories.length > 0) {
     ops.push(
@@ -150,6 +158,9 @@ async function applyBackup(userId: string, parsed: Backup) {
           return {
             ...t,
             linkedSharedExpenseId: undefined,
+            // A trip missing from the backup would fail the FK and abort
+            // the restore; the row just comes back untagged instead.
+            tripId: t.tripId && restoredTripIds.has(t.tripId) ? t.tripId : null,
             userId,
             createdAt: t.createdAt ? new Date(t.createdAt) : new Date(restoredAt + i),
           };

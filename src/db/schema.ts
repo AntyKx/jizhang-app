@@ -199,6 +199,22 @@ export const recurringRules = pgTable("recurring_rules", {
   index("recurring_rules_user_next_occurrence_idx").on(table.userId, table.nextOccurrence),
 ]);
 
+// 旅程: a label on transactions ("台南文化之旅"), not a separate ledger —
+// tagged spending still counts in monthly stats and budgets. 出發前／旅途中
+// is derived from occurredAt vs startDate, never stored.
+export const trips = pgTable("trips", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  place: text("place"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  color: text("color").notNull().default("sky"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("trips_user_idx").on(table.userId),
+]);
+
 export const transactions = pgTable("transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id").notNull(),
@@ -247,8 +263,11 @@ export const transactions = pgTable("transactions", {
   // E-invoice number (AB12345678) when the row came from scanning an
   // invoice's QR code — lets a second scan of the same invoice be caught.
   invoiceNumber: text("invoice_number"),
+  // 旅程 this row belongs to (optional). Deleting a trip just untags.
+  tripId: uuid("trip_id").references(() => trips.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
+  index("transactions_user_trip_idx").on(table.userId, table.tripId),
   index("transactions_user_occurred_at_idx").on(table.userId, table.occurredAt),
   index("transactions_user_invoice_idx").on(table.userId, table.invoiceNumber),
   index("transactions_user_account_idx").on(table.userId, table.accountId),

@@ -75,6 +75,7 @@ export async function TodayTransactionsSection({
       createdAt: transactions.createdAt,
       sharedExpenseParticipants: sharedExpenses.participants,
       linkedSharedExpenseId: transactions.linkedSharedExpenseId,
+        tripId: transactions.tripId,
       settlementGroupLabel: originExpense.name,
     })
     .from(transactions)
