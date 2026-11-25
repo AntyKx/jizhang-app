@@ -14,6 +14,7 @@ import { SplitEventCard } from "@/components/shared/split-event-card";
 import { PersonGroupCard } from "@/components/shared/person-group-card";
 import { SharedMonthlyTrendChart } from "@/components/shared/monthly-trend-chart";
 import { SettledSection } from "@/components/shared/settled-section";
+import { SettledByMonth } from "@/components/shared/settled-by-month";
 import { formatDateInTaipei, todayInTaipeiString } from "@/lib/date";
 import { BearIllustration } from "@/components/bear-illustration";
 import type { AccountType } from "@/lib/account-type";
@@ -68,8 +69,6 @@ export function SharedLedgerDashboard({
     const latest = latestSettledAt(group);
     return latest !== "" && formatDateInTaipei(latest) === today;
   };
-  const doneEventsToday = doneEvents.filter(settledToday);
-  const doneEventsOlder = doneEvents.filter((g) => !settledToday(g));
 
   // 依對象 view — for a long-running fixed counterparty (e.g. a couple
   // settling monthly), grouping by person and netting across every one of
@@ -171,13 +170,11 @@ export function SharedLedgerDashboard({
               </div>
             </div>
           )}
-          <SettledSection
-            label="已結清"
-            unit="個事件"
-            todayItems={doneEventsToday}
-            olderItems={doneEventsOlder}
-            getKey={(group) => group[0].sharedExpenseId}
-            renderItem={(group) => (
+          <SettledByMonth
+            groups={doneEvents}
+            isSettledToday={settledToday}
+            currentYear={today.slice(0, 4)}
+            renderGroup={(group) => (
               <SplitEventCard
                 sharedExpenseId={group[0].sharedExpenseId}
                 eventName={group[0].itemName}
