@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   LineChart,
   PiggyBank,
+  Receipt,
   Pointer,
   RefreshCw,
   Tags,
@@ -119,6 +120,15 @@ export function GuideBody() {
         <p>看每月收支、分類占比、長期趨勢，點分類可以看到店家。</p>
       </GuideSection>
 
+      <GuideSection id="receipt" icon={<Receipt {...iconProps} />} title="收支收據" summary="一個月、一年收支變一張圖" href="/receipt">
+        <ul>
+          <li>選月或年，支出、收入的分類和結餘整理成一張收據圖。</li>
+          <li>按「存到相簿」存起來，也能分享給家人朋友。iPhone 會出現分享選單，選「儲存影像」就好。</li>
+          <li>年收據多一張 1–12 月的收支表。顏色跟著你的主題配色。</li>
+        </ul>
+        <p className="text-muted-foreground">解鎖後可用；還沒解鎖可以先看範例。</p>
+      </GuideSection>
+
       <GuideSection id="data" icon={<DatabaseBackup {...iconProps} />} title="資料與備份" summary="匯出、還原" bear="cloud-backup" href="/data-export">
         <ul>
           <li>匯出 CSV、Excel 或月報表。</li>
@@ -127,7 +137,7 @@ export function GuideBody() {
       </GuideSection>
 
       <GuideSection id="account" icon={<UserCog {...iconProps} />} title="帳號與升級" summary="一次買斷，不用訂閱" bear="secure-login" href="/upgrade" hrefLabel="查看升級方案">
-        <p>新帳號有 {TRIAL_DAYS} 天全功能試用。升級一次買斷，解鎖多帳戶、進階統計、小熊月報分析、匯出和分帳。每月前 10 天，首頁會出現上個月的小熊月報。</p>
+        <p>新帳號有 {TRIAL_DAYS} 天全功能試用。升級一次買斷，解鎖多帳戶、進階統計、小熊月報分析、收支收據、匯出和分帳。每月前 10 天，首頁會出現上個月的小熊月報。</p>
       </GuideSection>
     </div>
   );
