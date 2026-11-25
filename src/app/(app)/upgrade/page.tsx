@@ -2,11 +2,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { userSettings } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
-import { isTrialActive, trialDaysRemaining } from "@/lib/entitlements";
+import { isDevAdmin, isTrialActive, trialDaysRemaining } from "@/lib/entitlements";
+import { RECEIPT_FOR_EVERYONE } from "@/lib/receipt";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CoreUnlockCta } from "@/components/upgrade/core-unlock-cta";
 import { cn } from "@/lib/utils";
-import { Check, Mic, Minus, Palette, TrendingUp, Wallet } from "lucide-react";
+import { Check, Mic, Minus, Palette, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { createAllInOneCheckoutSession, createBillingPortalSession } from "./actions";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { PageHeader } from "@/components/page-header";
@@ -29,6 +30,7 @@ const highlights = [
   { icon: TrendingUp, title: "看懂長期變化", body: "趨勢、儲蓄率、預算目標統計，每月還有小熊月報幫你分析" },
   { icon: Mic, title: "一句話記帳更夠用", body: "打字、用說的每月 120 次，拍收據每月 30 張" },
   { icon: Palette, title: "6 款小熊主題", body: "整個 App 換配色，首頁小熊也跟著換裝" },
+  { icon: Receipt, title: "收支收據", body: "每月、每年的收支整理成一張圖，存到相簿或分享" },
 ];
 
 // What the free tier vs the NT$120 unlock actually gets — keep in sync with
@@ -43,6 +45,8 @@ const comparisonRows: { label: string; free: string | boolean; unlocked: string 
   { label: "新增／編輯分帳", free: "僅查看結清", unlocked: true },
   { label: "每月小熊月報（AI 分析）", free: "只看數字", unlocked: true },
   { label: "匯出 CSV／Excel／月報", free: false, unlocked: true },
+  // Gate: /receipt (sample only when locked) + /api/export/receipt.
+  { label: "收支收據（月／年存成圖片）", free: "只看範例", unlocked: true },
   { label: "一句話記帳（文字／語音）", free: "每月 20 次", unlocked: "每月 120 次" },
   { label: "收據辨識", free: "每月 5 張", unlocked: "每月 30 張" },
   { label: "雲端備份還原", free: "近 7 天", unlocked: "近 30 天" },
@@ -63,6 +67,10 @@ export default async function UpgradePage({
 }) {
   const userId = await requireUserId();
   const { from, status } = await searchParams;
+  // 收支收據 is still dev-account-only; don't advertise it to everyone yet.
+  const showReceipt = RECEIPT_FOR_EVERYONE || isDevAdmin(userId);
+  const visibleHighlights = highlights.filter((h) => showReceipt || h.title !== "收支收據");
+  const visibleRows = comparisonRows.filter((r) => showReceipt || !r.label.startsWith("收支收據"));
 
   const [settings] = await db
     .select({
@@ -114,7 +122,7 @@ export default async function UpgradePage({
             ))}
           </div>
           <ul className="flex flex-col gap-2">
-            {highlights.map(({ icon: Icon, title, body }) => (
+            {visibleHighlights.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3 rounded-xl bg-muted/40 p-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Icon className="size-4" />
@@ -135,7 +143,7 @@ export default async function UpgradePage({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {comparisonRows.map((row) => (
+              {visibleRows.map((row) => (
                 <tr key={row.label}>
                   <td className="py-2 pr-2 text-pretty">{row.label}</td>
                   <td className="whitespace-nowrap py-2 text-center text-xs text-muted-foreground tabular-nums">
