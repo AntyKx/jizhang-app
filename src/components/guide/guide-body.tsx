@@ -120,7 +120,7 @@ export function GuideBody() {
         <p>看每月收支、分類占比、長期趨勢，點分類可以看到店家。</p>
       </GuideSection>
 
-      <GuideSection id="receipt" icon={<Receipt {...iconProps} />} title="收支收據" summary="一個月、一年收支變一張圖" href="/receipt">
+      <GuideSection id="receipt" icon={<Receipt {...iconProps} />} title="收支收據" summary="一個月、一年收支變一張圖" bear="receipt" href="/receipt">
         <ul>
           <li>選月或年，支出、收入的分類和結餘整理成一張收據圖。</li>
           <li>按「存到相簿」存起來，也能分享給家人朋友。iPhone 會出現分享選單，選「儲存影像」就好。</li>

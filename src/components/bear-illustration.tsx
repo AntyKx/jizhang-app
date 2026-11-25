@@ -19,7 +19,8 @@ export type BearName =
   | "subscription"
   | "calendar"
   | "cloud-backup"
-  | "secure-login";
+  | "secure-login"
+  | "receipt";
 
 // Every scene-specific photographic bear (see git history) has been
 // replaced by flat round bear-mark icons — most names still share one
@@ -29,6 +30,7 @@ const BEARS: Partial<Record<BearName, string>> = {
   record: "/icons/bear-record.png",
   empty: "/icons/bear-empty.png",
   "ai-analysis": "/icons/bear-ai-analysis.png",
+  receipt: "/icons/bear-receipt.png",
 };
 const DEFAULT_BEAR = "/icons/bear-mark-v2.png";
 
