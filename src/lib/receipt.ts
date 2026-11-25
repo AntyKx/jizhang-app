@@ -8,7 +8,7 @@ import type { StatsRange } from "@/lib/stats/range";
 
 // Dev account only until tested on real data; flip to open it to every
 // unlocked user (/receipt and its link on /data-export both follow it).
-export const RECEIPT_FOR_EVERYONE = false;
+export const RECEIPT_FOR_EVERYONE = true;
 
 export type ReceiptLine = { name: string; amount: number };
 export type ReceiptMonth = { month: number; income: number; expense: number };
