@@ -221,7 +221,7 @@ export function TripDetail({
         </>
       )}
 
-      {editing && <TripFormSheet open={editing} onOpenChange={setEditing} trip={trip} />}
+      <TripFormSheet key={`${trip.name}|${trip.startDate}|${trip.endDate}|${trip.color}|${trip.place}`} open={editing} onOpenChange={setEditing} trip={trip} />
     </div>
   );
 }

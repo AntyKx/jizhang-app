@@ -24,7 +24,7 @@ export function NewTripButton({ atFreeLimit }: { atFreeLimit: boolean }) {
         <Plus className="size-4" />
         新增旅程
       </button>
-      {open && <TripFormSheet open={open} onOpenChange={setOpen} />}
+      <TripFormSheet open={open} onOpenChange={setOpen} />
     </>
   );
 }

@@ -14,6 +14,16 @@ import { todayInTaipeiString } from "@/lib/date";
 import { TRIP_COLORS, type TripColor } from "@/lib/trip-utils";
 import { cn } from "@/lib/utils";
 
+// Leave the page only after the sheet has finished closing and the keyboard
+// is down. Navigating while the sheet was still open (it unmounted mid-way,
+// scroll lock and all) left the bottom nav out of place in the iOS PWA.
+const SHEET_CLOSE_MS = 350;
+function closeThenGo(close: () => void, go: () => void) {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  close();
+  window.setTimeout(go, SHEET_CLOSE_MS);
+}
+
 export type TripFormValues = { id?: string; name: string; place: string | null; startDate: string; endDate: string; color: string };
 
 // New trip / edit trip. Editing also offers delete (records stay, untagged).
@@ -44,11 +54,11 @@ export function TripFormSheet({
         toast.error(result.error);
         return;
       }
-      onOpenChange(false);
       if (!trip?.id && result && "id" in result) {
-        router.push(`/trips/${result.id}`);
+        const id = result.id;
+        closeThenGo(() => onOpenChange(false), () => router.push(`/trips/${id}`));
       } else {
-        router.refresh();
+        closeThenGo(() => onOpenChange(false), () => router.refresh());
       }
     });
   }
@@ -57,9 +67,8 @@ export function TripFormSheet({
     if (!trip?.id) return;
     startTransition(async () => {
       await deleteTrip(trip.id!);
-      onOpenChange(false);
       toast.success("已刪除旅程，裡面的交易都還在");
-      router.push("/trips");
+      closeThenGo(() => onOpenChange(false), () => router.push("/trips"));
     });
   }
 
