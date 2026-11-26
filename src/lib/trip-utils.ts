@@ -5,7 +5,7 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 
 // Dev account only until tested; flip to open to everyone (/trips, the 更多
 // row, the home card, the record-form field, /upgrade and /guide all follow it).
-export const TRIPS_FOR_EVERYONE = false;
+export const TRIPS_FOR_EVERYONE = true;
 
 // Free plan: one trip to try it; the NT$120 unlock lifts the limit.
 export const FREE_TRIP_LIMIT = 1;
