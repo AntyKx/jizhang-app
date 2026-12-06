@@ -52,9 +52,9 @@ export function SplitEventCard({
   const net = computeNetBalance(unsettled);
   const owedToMe = net >= 0;
 
-  function handleSettleAll(accountId?: string) {
+  function handleSettleAll(accountId?: string, occurredAt?: string) {
     startTransition(async () => {
-      const result = await settleAllParticipantsInEvent(sharedExpenseId, accountId);
+      const result = await settleAllParticipantsInEvent(sharedExpenseId, accountId, occurredAt);
       if (isFail(result)) {
         toast.error(result.error);
         return;

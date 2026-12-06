@@ -51,9 +51,9 @@ export function PersonGroupCard({
   const rounded = Math.round(Math.abs(net));
   const owedToMe = net >= 0;
 
-  function handleSettleAll(accountId?: string) {
+  function handleSettleAll(accountId?: string, occurredAt?: string) {
     startTransition(async () => {
-      const result = await settleAllForName(name, { from: dateFrom, to: dateTo }, accountId);
+      const result = await settleAllForName(name, { from: dateFrom, to: dateTo }, accountId, occurredAt);
       if (isFail(result)) {
         toast.error(result.error);
         return;

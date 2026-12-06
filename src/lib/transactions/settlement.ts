@@ -33,8 +33,13 @@ export async function bookSettlementExpense(
     // Falls back to this transaction's account when no accountId is given.
     linkedTransactionId?: string | null;
     linkedSharedExpenseId?: string;
+    // YYYY-MM-DD the settlement lands on in the ledger (user-picked in the
+    // 結清 sheet). Defaults to today (Asia/Taipei).
+    occurredAt?: string;
   },
 ): Promise<{ id: string } | Fail> {
+  if (input.occurredAt !== undefined && !isValidYmd(input.occurredAt)) return fail("入帳日期格式不正確");
+
   let accountId = input.accountId;
   if (!accountId && input.linkedTransactionId) {
     const [linked] = await db
@@ -51,7 +56,7 @@ export async function bookSettlementExpense(
     .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)));
   if (!account) return fail("找不到指定的帳戶");
 
-  const occurredAt = todayInTaipeiString();
+  const occurredAt = input.occurredAt ?? todayInTaipeiString();
   let exchangeRate: number;
   try {
     exchangeRate = await getExchangeRateToTwd(account.currency, occurredAt);
@@ -82,4 +87,10 @@ export async function bookSettlementExpense(
 
   revalidateTransactionPaths();
   return { id };
+}
+
+function isValidYmd(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }

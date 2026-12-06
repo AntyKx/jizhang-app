@@ -41,9 +41,9 @@ export function SharedExpenseRow({
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
 
-  function handleSettle(accountId?: string) {
+  function handleSettle(accountId?: string, occurredAt?: string) {
     startTransition(async () => {
-      const result = await settleParticipant(item.sharedExpenseId, item.participantIndex, accountId);
+      const result = await settleParticipant(item.sharedExpenseId, item.participantIndex, accountId, occurredAt);
       if (isFail(result)) {
         toast.error(result.error);
         return;

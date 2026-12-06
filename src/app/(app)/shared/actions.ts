@@ -47,9 +47,12 @@ async function createSettlementTransaction(
     // always falling back to the linked transaction's account or the
     // default account.
     accountId?: string;
+    // User-chosen date the settlement is booked on (結清 sheet); today if omitted.
+    occurredAt?: string;
   },
 ) {
   return bookSettlementExpense(userId, {
+    occurredAt: input.occurredAt,
     expenseAmount: input.iOwe ? Number(input.amount) : -Number(input.amount),
     categoryId: input.categoryId,
     note: `分帳結算：${input.label}`,
@@ -156,7 +159,12 @@ export async function updateSplitExpense(input: {
   revalidateSharedPaths();
 }
 
-export async function settleParticipant(sharedExpenseId: string, participantIndex: number, accountId?: string) {
+export async function settleParticipant(
+  sharedExpenseId: string,
+  participantIndex: number,
+  accountId?: string,
+  occurredAt?: string,
+) {
   const userId = await requireUserId();
 
   const [row] = await db
@@ -178,6 +186,7 @@ export async function settleParticipant(sharedExpenseId: string, participantInde
     linkedTransactionId: row.linkedTransactionId,
     sharedExpenseId: row.id,
     accountId,
+    occurredAt,
   });
   if (isFail(settlement)) return settlement;
 
@@ -222,7 +231,7 @@ export async function settleParticipant(sharedExpenseId: string, participantInde
 // one transaction per person, all created together — which is exactly the
 // scenario the transaction-list settlement grouping (groupSettlements)
 // exists to collapse back into one display row.
-export async function settleAllParticipantsInEvent(sharedExpenseId: string, accountId?: string) {
+export async function settleAllParticipantsInEvent(sharedExpenseId: string, accountId?: string, occurredAt?: string) {
   const userId = await requireUserId();
 
   const [row] = await db
@@ -239,7 +248,7 @@ export async function settleAllParticipantsInEvent(sharedExpenseId: string, acco
   let succeeded = 0;
   const errors: string[] = [];
   for (const index of unsettledIndexes) {
-    const result = await settleParticipant(sharedExpenseId, index, accountId);
+    const result = await settleParticipant(sharedExpenseId, index, accountId, occurredAt);
     if (isFail(result)) errors.push(`${row.participants[index].name}：${result.error}`);
     else succeeded++;
   }
@@ -263,6 +272,7 @@ export async function settleAllForName(
   name: string,
   range?: { from?: string; to?: string },
   accountId?: string,
+  occurredAt?: string,
 ) {
   const userId = await requireUserId();
 
@@ -306,6 +316,7 @@ export async function settleAllForName(
       categoryId: entry.categoryId,
       note: `分帳一鍵結清（${name}，共 ${entry.count} 筆）`,
       accountId: resolvedAccountId,
+      occurredAt,
     });
     if (isFail(settlement)) {
       for (const id of txIdByCategory.values()) await deleteTransactionUnchecked(userId, id);
