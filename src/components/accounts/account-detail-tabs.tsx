@@ -20,6 +20,7 @@ export function AccountDetailTabs({
   accountId,
   accountType,
   isArchived,
+  excludeFromNetWorth,
   periodLabel,
   periodStart,
   periodEnd,
@@ -38,6 +39,7 @@ export function AccountDetailTabs({
   accountId: string;
   accountType: AccountType;
   isArchived: boolean;
+  excludeFromNetWorth: boolean;
   periodLabel: string;
   // yyyy-MM-dd bounds of the period being shown — handed to the list so its
   // search stays inside this account and this period.
@@ -185,6 +187,8 @@ export function AccountDetailTabs({
         accountType={accountType}
         currency={currency}
         currentBalance={currentBalance}
+        categories={categories}
+        excludeFromNetWorth={excludeFromNetWorth}
       />
     </div>
   );

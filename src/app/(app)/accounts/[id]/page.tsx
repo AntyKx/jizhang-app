@@ -179,6 +179,7 @@ export default async function AccountDetailPage({
         accountId={id}
         accountType={account.type}
         isArchived={account.isArchived}
+        excludeFromNetWorth={account.excludeFromNetWorth}
         periodLabel={range.label}
         periodStart={range.startStr}
         periodEnd={range.endStr}

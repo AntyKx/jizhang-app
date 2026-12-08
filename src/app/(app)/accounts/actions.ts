@@ -14,6 +14,9 @@ import { todayInTaipeiString } from "@/lib/date";
 import { revalidateTransactionPaths } from "@/lib/transactions/delete-row";
 import { fail, isFail, type Fail } from "@/lib/action-result";
 import type { AccountType } from "@/lib/account-type";
+import { ownedCategoryId } from "@/lib/category";
+import { paymentMethodForAccount } from "@/lib/payment-methods";
+import { resolveTripId } from "@/lib/trip-assign";
 
 // getExchangeRateToTwd throws its own user-facing message (unreachable FX
 // API, unsupported currency) — converted to the same fail() shape as this
@@ -212,6 +215,10 @@ export async function reorderAccounts(updates: { id: string; sortOrder: number }
 const adjustBalanceSchema = z.object({
   accountId: z.string().uuid(),
   actualBalance: z.number().finite(),
+  // Set = book the difference as a real expense (balance went down) or
+  // income (went up) in this category (null = 未分類), so the missed spending
+  // counts in stats and budgets. Left out = a plain "adjustment" row.
+  book: z.object({ categoryId: z.string().uuid().nullable() }).optional(),
 });
 
 // 餘額校正: the user types what their bank / card app actually shows and we
@@ -220,13 +227,23 @@ const adjustBalanceSchema = z.object({
 // opening balance (which would silently rewrite the net-worth history).
 // The row is deliberately neither income nor expense — it never shows up
 // in spending stats, budgets or reports — and deleting it reverts the
-// balance like any other row.
-export async function adjustAccountBalance(input: { accountId: string; actualBalance: number }) {
+// balance like any other row. With `book`, the difference is instead an
+// ordinary expense/income (note 餘額校正), editable like any other record.
+export async function adjustAccountBalance(input: {
+  accountId: string;
+  actualBalance: number;
+  book?: { categoryId: string | null };
+}) {
   const userId = await requireUserId();
   const parsed = adjustBalanceSchema.parse(input);
 
   const [account] = await db
-    .select({ currentBalance: accounts.currentBalance, currency: accounts.currency, isArchived: accounts.isArchived })
+    .select({
+      currentBalance: accounts.currentBalance,
+      currency: accounts.currency,
+      isArchived: accounts.isArchived,
+      type: accounts.type,
+    })
     .from(accounts)
     .where(and(eq(accounts.id, parsed.accountId), eq(accounts.userId, userId)));
   if (!account) return fail("找不到指定的帳戶");
@@ -240,12 +257,22 @@ export async function adjustAccountBalance(input: { accountId: string; actualBal
   const exchangeRate = await tryExchangeRate(account.currency, today);
   if (isFail(exchangeRate)) return exchangeRate;
 
+  const row = parsed.book
+    ? {
+        type: delta < 0 ? ("expense" as const) : ("income" as const),
+        amount: Math.abs(delta).toString(),
+        categoryId: await ownedCategoryId(userId, parsed.book.categoryId),
+        paymentMethod: paymentMethodForAccount(account.type, "other"),
+        note: "餘額校正",
+        tripId: await resolveTripId(userId, undefined, today),
+      }
+    : { type: "adjustment" as const, amount: delta.toString() };
+
   await db.batch([
     db.insert(transactions).values({
       userId,
       accountId: parsed.accountId,
-      type: "adjustment",
-      amount: delta.toString(),
+      ...row,
       exchangeRate: exchangeRate.toString(),
       occurredAt: today,
     }),
