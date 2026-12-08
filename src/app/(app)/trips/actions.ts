@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { transactions, trips } from "@/db/schema";
@@ -108,4 +108,17 @@ export async function setTripTransactions(tripId: string, shownIds: string[], id
   if (ops.length > 0) await db.batch(ops as [(typeof ops)[number], ...(typeof ops)[number][]]);
   revalidateTrips();
   revalidatePath(`/trips/${tripId}`);
+  // The whole trip's count, including tagged rows outside the window that
+  // screen listed (an early booking tagged from the edit form).
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.tripId, tripId),
+        inArray(transactions.type, ["expense", "income"]),
+      ),
+    );
+  return { count: row?.n ?? picked.length };
 }

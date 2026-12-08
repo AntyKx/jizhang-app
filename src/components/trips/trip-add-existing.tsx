@@ -76,7 +76,7 @@ export function TripAddExisting({
         toast.error(result.error);
         return;
       }
-      toast.success(`「${trip.name}」現在有 ${picked.size} 筆`);
+      toast.success(`「${trip.name}」現在有 ${result.count} 筆`);
       router.push(`/trips/${trip.id}`);
     });
   }
@@ -162,7 +162,7 @@ export function TripAddExisting({
           onClick={save}
           className="h-11 w-full max-w-md rounded-xl bg-primary text-sm font-medium text-primary-foreground shadow-lg disabled:opacity-60"
         >
-          儲存（這趟共 {picked.size} 筆）
+          儲存（已勾 {picked.size} 筆）
         </button>
       </div>
     </div>
