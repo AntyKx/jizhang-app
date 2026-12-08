@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { type LucideIcon, BookOpen, ChartNoAxesColumn, DatabaseBackup, FileText, HeartHandshake, Lock, PiggyBank, Plane, Receipt, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Tags, UserCog, Wrench } from "lucide-react";
+import { type LucideIcon, BookOpen, ChartNoAxesColumn, Megaphone, DatabaseBackup, FileText, HeartHandshake, Lock, PiggyBank, Plane, Receipt, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Tags, UserCog, Wrench } from "lucide-react";
 import { requireUserId } from "@/lib/auth";
 import { hasCoreAccess, isDevAdmin } from "@/lib/entitlements";
 import { RECEIPT_FOR_EVERYONE } from "@/lib/receipt";
 import { TRIPS_FOR_EVERYONE } from "@/lib/trips";
 import { PageHeader, SectionTitle } from "@/components/page-header";
 import { ThemesNewBadge } from "@/components/themes-news";
+import { NewsNewBadge } from "@/components/whats-new";
 
 type MoreLink = { href: string; Icon: LucideIcon; label: string; desc: string; lockable?: boolean };
 
@@ -36,6 +37,7 @@ const groups: { title: string; links: MoreLink[] }[] = [
   {
     title: "其他",
     links: [
+      { href: "/whats-new", Icon: Megaphone, label: "更新紀錄", desc: "最近新增和改進的功能" },
       { href: "/guide", Icon: BookOpen, label: "使用說明", desc: "功能導覽與操作教學" },
       { href: "/upgrade", Icon: Sparkles, label: "升級", desc: "NT$120 一次買斷，解鎖全部功能" },
       { href: "/terms", Icon: FileText, label: "服務條款", desc: "使用本服務前應閱讀的條款" },
@@ -69,6 +71,7 @@ export default async function MorePage() {
                   <span className="flex items-center gap-1.5 font-medium">
                     {label}
                     {href === "/account" && <ThemesNewBadge />}
+                    {href === "/whats-new" && <NewsNewBadge />}
                   </span>
                   <span className="text-xs text-muted-foreground">{desc}</span>
                 </div>

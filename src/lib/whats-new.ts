@@ -1,0 +1,44 @@
+// 更新紀錄 — "what's new" notes. The Android app loads the live site, so a
+// deploy never passes through a store update that could tell people what
+// changed. Add a new entry at the TOP when shipping something users should
+// know about: everyone past onboarding sees it once as a sheet (the newest
+// entry only), the 更多 tab gets a dot until /whats-new is opened, and the
+// page keeps every entry.
+//
+// `id` must be unique and new for each entry — it's what "already seen" is
+// keyed on (localStorage, per device).
+
+export type NewsItem = { title: string; detail: string; href?: string };
+export type NewsEntry = { id: string; date: string; title: string; items: NewsItem[] };
+
+export const NEWS: NewsEntry[] = [
+  {
+    id: "2026-12-08-trips-2",
+    date: "2026-12-08",
+    title: "旅程更好用了",
+    items: [
+      { title: "旅程預算", detail: "編輯旅程就能設預算，隨時看到這趟還能花多少。", href: "/trips" },
+      { title: "旅程收據", detail: "整趟旅行的花費整理成一張圖，存到相簿或分享。", href: "/trips" },
+      { title: "轉帳、餘額校正可以修改了", detail: "在明細點一下那筆紀錄就能改，不用再刪掉重記。", href: "/transactions" },
+      { title: "一句話、語音、掃描記帳也能選旅程", detail: "確認畫面多了旅程欄位，可以改成別趟或不加入。" },
+    ],
+  },
+  {
+    id: "2026-11-26-trips",
+    date: "2026-11-26",
+    title: "新功能：旅程",
+    items: [
+      { title: "旅程", detail: "建一個旅程，旅行期間記的帳會自動加進去，出發前、旅途中分開看。", href: "/trips" },
+    ],
+  },
+  {
+    id: "2026-11-19-themes",
+    date: "2026-11-19",
+    title: "小熊換裝了",
+    items: [
+      { title: "6 款主題配色", detail: "整個 App 換顏色，首頁小熊也會換上不同造型。到「帳號設定」就能換。", href: "/account#themes" },
+    ],
+  },
+];
+
+export const LATEST_NEWS_ID = NEWS[0].id;

@@ -10,7 +10,7 @@ import { getQuickAddContext } from "@/lib/quick-add-context";
 import { getOnboardingState } from "@/lib/onboarding";
 import { WelcomeGate } from "@/components/onboarding/welcome-gate";
 import { ThemePaletteApplier } from "@/components/theme-palette";
-import { ThemesAnnouncement } from "@/components/themes-news";
+import { SkipNewsForNewUser, WhatsNewAnnouncement } from "@/components/whats-new";
 
 export default async function AppLayout({
   children,
@@ -46,7 +46,14 @@ export default async function AppLayout({
         sharedLocked={!unlocked}
       />
       <MainNav />
-      {onboarding.needsWelcome ? <WelcomeGate /> : <ThemesAnnouncement />}
+      {onboarding.needsWelcome ? (
+        <>
+          <WelcomeGate />
+          <SkipNewsForNewUser />
+        </>
+      ) : (
+        <WhatsNewAnnouncement />
+      )}
     </div>
     </TripsProvider>
     </CoreAccessProvider>

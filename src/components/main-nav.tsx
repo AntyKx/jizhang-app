@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Calendar, LineChart, MoreHorizontal, SquarePen, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SlidingIndicator } from "@/components/motion/sliding-indicator";
-import { ThemesNewDot } from "@/components/themes-news";
+import { MoreTabDot } from "@/components/whats-new";
 
 const links = [
   { href: "/record", label: "首頁", Icon: SquarePen },
@@ -53,7 +53,7 @@ export function MainNav() {
             >
               <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} />
               {label}
-              {href === "/more" && <ThemesNewDot />}
+              {href === "/more" && <MoreTabDot />}
             </Link>
           );
         })}
