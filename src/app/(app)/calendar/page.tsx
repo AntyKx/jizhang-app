@@ -165,6 +165,7 @@ export default async function CalendarPage({
         accounts={userAccounts
           .filter((a) => !a.excludeFromNetWorth)
           .map((a) => ({ id: a.id, name: a.name, type: a.type, currency: a.currency }))}
+        transferAccounts={userAccounts.map((a) => ({ id: a.id, name: a.name, type: a.type, currency: a.currency }))}
         accountsById={accountsById}
         showAccount={userAccounts.length > 1}
         frequentSplitNames={frequentSplitNames}

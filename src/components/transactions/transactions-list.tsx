@@ -82,7 +82,7 @@ export function TransferRow({
       return;
     }
     if (!ids.every((id) => accounts.some((a) => a.id === id))) {
-      toast.error("帳戶已封存，這筆紀錄無法編輯");
+      toast.error("帳戶已封存或刪除，這筆紀錄無法編輯");
       return;
     }
     setEditOpen(true);
@@ -295,6 +295,7 @@ export function TransactionsList({
   items: initialItems,
   categories,
   accounts,
+  transferAccounts,
   accountsById,
   initialCursor,
   frequentSplitNames,
@@ -305,6 +306,9 @@ export function TransactionsList({
   items: ListItem[];
   categories: Category[];
   accounts: Account[];
+  // Every active account, 不記入資產 ones included, for editing a transfer /
+  // 餘額校正 tap (`accounts` leaves those out of the record pickers).
+  transferAccounts?: Account[];
   accountsById: Record<string, AccountInfo>;
   initialCursor: TransactionsCursor | null;
   frequentSplitNames: string[];
@@ -565,7 +569,7 @@ export function TransactionsList({
                     >
                       {node.items.map((item) =>
                         item.kind === "transfer" ? (
-                          <TransferRow key={item.id} item={item} accountsById={accountsById} accounts={accounts} />
+                          <TransferRow key={item.id} item={item} accountsById={accountsById} accounts={transferAccounts ?? accounts} />
                         ) : (
                           <RegularRow
                             key={item.id}
@@ -577,7 +581,7 @@ export function TransactionsList({
                       )}
                     </SettlementGroupRow>
                   ) : node.kind === "transfer" ? (
-                    <TransferRow key={node.id} item={node} accountsById={accountsById} accounts={accounts} />
+                    <TransferRow key={node.id} item={node} accountsById={accountsById} accounts={transferAccounts ?? accounts} />
                   ) : (
                     <RegularRow
                       key={node.id}

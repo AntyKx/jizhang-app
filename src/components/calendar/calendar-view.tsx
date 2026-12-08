@@ -44,6 +44,7 @@ export function CalendarView({
   transactions,
   categories,
   accounts,
+  transferAccounts,
   accountsById,
   showAccount,
   frequentSplitNames,
@@ -60,6 +61,7 @@ export function CalendarView({
   transactions: CalendarTransaction[];
   categories: Category[];
   accounts: Account[];
+  transferAccounts?: Account[];
   accountsById: Record<string, AccountInfo>;
   showAccount: boolean;
   frequentSplitNames: string[];
@@ -273,7 +275,7 @@ export function CalendarView({
         {transferTransactions.length > 0 && (
           <StaggerList className="flex flex-col divide-y">
             {transferTransactions.map((t) => (
-              <TransferRow key={t.id} item={t} accountsById={accountsById} accounts={accounts} />
+              <TransferRow key={t.id} item={t} accountsById={accountsById} accounts={transferAccounts ?? accounts} />
             ))}
           </StaggerList>
         )}

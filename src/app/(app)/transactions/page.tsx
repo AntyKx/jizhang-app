@@ -201,6 +201,7 @@ export default async function TransactionsPage({
         accounts={userAccounts
           .filter((a) => !a.excludeFromNetWorth)
           .map((a) => ({ id: a.id, name: a.name, type: a.type, currency: a.currency }))}
+        transferAccounts={userAccounts.map((a) => ({ id: a.id, name: a.name, type: a.type, currency: a.currency }))}
         accountsById={accountsById}
         initialCursor={initialCursor}
         frequentSplitNames={frequentSplitNames}

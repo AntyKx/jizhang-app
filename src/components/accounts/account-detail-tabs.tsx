@@ -31,6 +31,7 @@ export function AccountDetailTabs({
   listItems,
   categories,
   accounts,
+  transferAccounts,
   accountsById,
   frequentSplitNames,
 }: {
@@ -51,6 +52,7 @@ export function AccountDetailTabs({
   listItems: ListItem[];
   categories: Category[];
   accounts: Account[];
+  transferAccounts: Account[];
   accountsById: Record<string, AccountInfo>;
   frequentSplitNames: string[];
 }) {
@@ -166,6 +168,7 @@ export function AccountDetailTabs({
           items={listItems}
           categories={categories}
           accounts={accounts}
+          transferAccounts={transferAccounts}
           accountsById={accountsById}
           initialCursor={null}
           frequentSplitNames={frequentSplitNames}
