@@ -275,6 +275,129 @@ export async function createTransfer(input: {
   return { id: insertedRows[0].id };
 }
 
+const updateTransferSchema = createTransferSchema.extend({ id: z.string().uuid() });
+
+// Edit a transfer in place: undo the old legs and apply the new ones in one
+// batch, so balances are never left half-moved. Same rules as createTransfer
+// (owned, different, same-currency accounts).
+export async function updateTransfer(input: {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  fee?: number;
+  note?: string;
+  occurredAt: string;
+}) {
+  const userId = await requireUserId();
+  const parsed = updateTransferSchema.parse(input);
+  if (parsed.fromAccountId === parsed.toAccountId) return fail("轉出與轉入帳戶不能相同");
+
+  const [existing] = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.id, parsed.id), eq(transactions.userId, userId)));
+  if (!existing || existing.type !== "transfer") return fail("找不到這筆轉帳");
+
+  const ownedAccounts = await db
+    .select({ id: accounts.id, currency: accounts.currency })
+    .from(accounts)
+    .where(and(inArray(accounts.id, [parsed.fromAccountId, parsed.toAccountId]), eq(accounts.userId, userId)));
+  if (ownedAccounts.length !== 2) return fail("找不到指定的帳戶");
+  if (ownedAccounts[0].currency !== ownedAccounts[1].currency) return fail("目前只支援同幣別帳戶之間轉帳");
+
+  const fromAccountCurrency = ownedAccounts.find((a) => a.id === parsed.fromAccountId)!.currency;
+  const exchangeRate = await tryExchangeRate(fromAccountCurrency, parsed.occurredAt);
+  if (isFail(exchangeRate)) return exchangeRate;
+
+  const oldOut = Number(existing.amount) + Number(existing.feeAmount);
+  const ops = [
+    db
+      .update(transactions)
+      .set({
+        accountId: parsed.fromAccountId,
+        toAccountId: parsed.toAccountId,
+        amount: parsed.amount.toString(),
+        feeAmount: parsed.fee.toString(),
+        exchangeRate: exchangeRate.toString(),
+        note: parsed.note || null,
+        occurredAt: parsed.occurredAt,
+      })
+      .where(and(eq(transactions.id, parsed.id), eq(transactions.userId, userId))),
+    // Undo the old legs…
+    db
+      .update(accounts)
+      .set({ currentBalance: sql`${accounts.currentBalance} + ${oldOut}` })
+      .where(and(eq(accounts.id, existing.accountId), eq(accounts.userId, userId))),
+    ...(existing.toAccountId
+      ? [
+          db
+            .update(accounts)
+            .set({ currentBalance: sql`${accounts.currentBalance} - ${existing.amount}` })
+            .where(and(eq(accounts.id, existing.toAccountId), eq(accounts.userId, userId))),
+        ]
+      : []),
+    // …then apply the new ones.
+    db
+      .update(accounts)
+      .set({ currentBalance: sql`${accounts.currentBalance} - ${parsed.amount + parsed.fee}` })
+      .where(and(eq(accounts.id, parsed.fromAccountId), eq(accounts.userId, userId))),
+    db
+      .update(accounts)
+      .set({ currentBalance: sql`${accounts.currentBalance} + ${parsed.amount}` })
+      .where(and(eq(accounts.id, parsed.toAccountId), eq(accounts.userId, userId))),
+  ];
+  await db.batch(ops as [(typeof ops)[number], ...(typeof ops)[number][]]);
+
+  revalidateTransactionPaths();
+}
+
+const updateAdjustmentSchema = z.object({
+  id: z.string().uuid(),
+  // Signed: + raises the balance, − lowers it.
+  amount: z.coerce.number().refine((n) => Number.isFinite(n) && Math.round(n * 100) !== 0, "校正金額不能是 0"),
+  note: z.string().max(200).optional(),
+  occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+// Edit a 餘額校正 row: its signed amount, date and note. The account's
+// balance moves by the difference.
+export async function updateAdjustment(input: { id: string; amount: number; note?: string; occurredAt: string }) {
+  const userId = await requireUserId();
+  const parsed = updateAdjustmentSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "資料有誤");
+  const { id, note, occurredAt } = parsed.data;
+  const amount = Math.round(parsed.data.amount * 100) / 100;
+
+  const [existing] = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+  if (!existing || existing.type !== "adjustment") return fail("找不到這筆餘額校正");
+
+  const [account] = await db
+    .select({ currency: accounts.currency })
+    .from(accounts)
+    .where(and(eq(accounts.id, existing.accountId), eq(accounts.userId, userId)));
+  if (!account) return fail("找不到指定的帳戶");
+  const exchangeRate = await tryExchangeRate(account.currency, occurredAt);
+  if (isFail(exchangeRate)) return exchangeRate;
+
+  const diff = Math.round((amount - Number(existing.amount)) * 100) / 100;
+  await db.batch([
+    db
+      .update(transactions)
+      .set({ amount: amount.toString(), exchangeRate: exchangeRate.toString(), note: note || null, occurredAt })
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId))),
+    db
+      .update(accounts)
+      .set({ currentBalance: sql`${accounts.currentBalance} + ${diff}` })
+      .where(and(eq(accounts.id, existing.accountId), eq(accounts.userId, userId))),
+  ]);
+
+  revalidateTransactionPaths();
+}
+
 const updateTransactionSchema = z.object({
   id: z.string().uuid(),
   categoryId: z.string().uuid().nullable(),

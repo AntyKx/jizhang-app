@@ -67,14 +67,64 @@ async function loadFont(text: string, weight: 400 | 700) {
   return res.arrayBuffer();
 }
 
-// Throws when the font can't be fetched.
-export async function renderReceipt(range: StatsRange, data: ReceiptData, variant: BearVariant, download: boolean) {
-  const c = LOOKS[variant];
-  const isYear = range.unit === "year";
+// The words around the numbers — a month/year receipt and a 旅程 receipt
+// share the same picture.
+export type ReceiptHead = {
+  title: string;
+  period: string;
+  scope: string;
+  filename: string;
+  expenseLabel: string;
+  incomeLabel: string;
+  emptyExpense: string;
+  emptyIncome: string;
+  balanceLabel: string;
+  balanceText: string;
+};
 
-  const title = isYear ? `${format(range.start, "yyyy")} 年度收支` : `${format(range.start, "M")}月收支`;
-  const period = `${format(range.start, "yyyy/MM/dd")}–${format(range.end, "MM/dd")}`;
-  const balance = data.incomeTotal - data.expenseTotal;
+export function periodReceiptHead(range: StatsRange, data: ReceiptData): ReceiptHead {
+  const isYear = range.unit === "year";
+  const emptyUnit = isYear ? "本年" : "本月";
+  return {
+    title: isYear ? `${format(range.start, "yyyy")} 年度收支` : `${format(range.start, "M")}月收支`,
+    period: `${format(range.start, "yyyy/MM/dd")}–${format(range.end, "MM/dd")}`,
+    scope: "全部帳戶 · TWD",
+    filename: isYear ? `receipt-${format(range.start, "yyyy")}.png` : `receipt-${format(range.start, "yyyy-MM")}.png`,
+    expenseLabel: "支出合計",
+    incomeLabel: "收入合計",
+    emptyExpense: `${emptyUnit}沒有支出`,
+    emptyIncome: `${emptyUnit}沒有收入`,
+    balanceLabel: "本期結餘",
+    balanceText: signed(data.incomeTotal - data.expenseTotal),
+  };
+}
+
+// 旅程 receipt: income on a trip is money coming back (a refunded booking,
+// a friend paying their share), so the bottom line is what the trip cost.
+export function tripReceiptHead(
+  trip: { name: string; place: string | null; startDate: string; endDate: string },
+  data: ReceiptData,
+): ReceiptHead {
+  const p = (d: string) => d.replaceAll("-", "/");
+  return {
+    // The title shares a line with the logo; long names get cut.
+    title: trip.name.length > 14 ? `${trip.name.slice(0, 13)}…` : trip.name,
+    period: `${p(trip.startDate)}–${p(trip.endDate).slice(5)}`,
+    scope: trip.place ? `${trip.place} · TWD` : "旅程 · TWD",
+    filename: `trip-${trip.startDate}.png`,
+    expenseLabel: "旅程支出",
+    incomeLabel: "退款・還款",
+    emptyExpense: "這趟還沒有支出",
+    emptyIncome: "沒有退款或還款",
+    balanceLabel: "這趟總共花了",
+    balanceText: money(data.expenseTotal - data.incomeTotal),
+  };
+}
+
+// Throws when the font can't be fetched.
+export async function renderReceipt(head: ReceiptHead, data: ReceiptData, variant: BearVariant, download: boolean) {
+  const c = LOOKS[variant];
+  const { title, period, filename } = head;
   const tagline = "每一筆，小熊都幫你記著";
 
   const linesH = (n: number) => Math.max(n, 1) * 44;
@@ -112,8 +162,14 @@ export async function renderReceipt(range: StatsRange, data: ReceiptData, varian
     "小熊記帳本",
     title,
     period,
-    "全部帳戶 · TWD",
-    "支出合計收入合計本期結餘記帳筆數筆本月沒有支出本月沒有收入本年沒有支出本年沒有收入月份收入支出結餘",
+    head.scope,
+    head.expenseLabel,
+    head.incomeLabel,
+    head.emptyExpense,
+    head.emptyIncome,
+    head.balanceLabel,
+    head.balanceText,
+    "記帳筆數筆月份收入支出結餘",
     tagline,
     ...data.expenseLines.map((l) => l.name),
     ...data.incomeLines.map((l) => l.name),
@@ -125,8 +181,6 @@ export async function renderReceipt(range: StatsRange, data: ReceiptData, varian
     { name: "Noto Sans TC", data: await loadFont(allText, 700), weight: 700 as const, style: "normal" as const },
   ];
 
-  const emptyUnit = isYear ? "本年" : "本月";
-  const filename = isYear ? `receipt-${format(range.start, "yyyy")}.png` : `receipt-${format(range.start, "yyyy-MM")}.png`;
 
   return new ImageResponse(
     (
@@ -140,17 +194,17 @@ export async function renderReceipt(range: StatsRange, data: ReceiptData, varian
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontSize: 22, color: c.muted }}>
               <div style={{ display: "flex" }}>{period}</div>
-              <div style={{ display: "flex" }}>全部帳戶 · TWD</div>
+              <div style={{ display: "flex" }}>{head.scope}</div>
             </div>
           </div>
 
-          {section("支出合計", data.expenseTotal, data.expenseLines, `${emptyUnit}沒有支出`)}
-          {section("收入合計", data.incomeTotal, data.incomeLines, `${emptyUnit}沒有收入`)}
+          {section(head.expenseLabel, data.expenseTotal, data.expenseLines, head.emptyExpense)}
+          {section(head.incomeLabel, data.incomeTotal, data.incomeLines, head.emptyIncome)}
 
           <div style={{ display: "flex", flexDirection: "column", paddingTop: 28, paddingBottom: 24, borderTop: `2px dashed ${c.line}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <div style={{ fontSize: 30, fontWeight: 700 }}>本期結餘</div>
-              <div style={{ fontSize: 40, fontWeight: 700, color: c.accent }}>{signed(balance)}</div>
+              <div style={{ fontSize: 30, fontWeight: 700 }}>{head.balanceLabel}</div>
+              <div style={{ fontSize: 40, fontWeight: 700, color: c.accent }}>{head.balanceText}</div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontSize: 23, color: c.muted }}>
               <div style={{ display: "flex" }}>記帳筆數</div>

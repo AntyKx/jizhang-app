@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createTransfer } from "@/app/(app)/transactions/actions";
+import { createTransfer, updateTransfer } from "@/app/(app)/transactions/actions";
 import { isFail } from "@/lib/action-result";
 import { AmountKeypadField } from "@/components/record/amount-keypad-field";
 import { type AccountType } from "@/lib/account-type";
@@ -24,11 +25,25 @@ import { ArrowLeftRight } from "lucide-react";
 
 type Account = { id: string; name: string; type: AccountType; currency: string };
 
+// An existing transfer to edit (tap on a transfer row) instead of a new one.
+export type EditableTransfer = {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: string;
+  feeAmount: string;
+  note: string | null;
+  occurredAt: string;
+};
+
+const trimAmount = (v: string) => String(Number(v));
+
 export function TransferDialog({
   accounts,
   open: controlledOpen,
   onOpenChange,
   defaultFromId,
+  editing,
 }: {
   accounts: Account[];
   // Pass both to open it from somewhere else (the quick-add 轉帳 tab) —
@@ -37,7 +52,9 @@ export function TransferDialog({
   onOpenChange?: (open: boolean) => void;
   // Which account to start 從 on, e.g. the account page it was opened from.
   defaultFromId?: string;
+  editing?: EditableTransfer;
 }) {
+  const router = useRouter();
   const controlled = controlledOpen !== undefined;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlled ? controlledOpen : uncontrolledOpen;
@@ -46,17 +63,28 @@ export function TransferDialog({
     onOpenChange?.(next);
   }
   const initialFrom = accounts.find((a) => a.id === defaultFromId) ?? accounts[0];
-  const [fromId, setFromId] = useState(initialFrom?.id ?? "");
+  const [fromId, setFromId] = useState(editing?.fromAccountId ?? initialFrom?.id ?? "");
   const [toId, setToId] = useState(
-    accounts.find((a) => a.id !== initialFrom?.id && a.currency === initialFrom?.currency)?.id ?? "",
+    editing?.toAccountId ??
+      accounts.find((a) => a.id !== initialFrom?.id && a.currency === initialFrom?.currency)?.id ??
+      "",
   );
-  const [amount, setAmount] = useState("");
-  const [fee, setFee] = useState("");
-  const [note, setNote] = useState("");
-  const [occurredAt, setOccurredAt] = useState(todayInTaipeiString());
+  const [amount, setAmount] = useState(editing ? trimAmount(editing.amount) : "");
+  const [fee, setFee] = useState(editing && Number(editing.feeAmount) > 0 ? trimAmount(editing.feeAmount) : "");
+  const [note, setNote] = useState(editing?.note ?? "");
+  const [occurredAt, setOccurredAt] = useState(editing?.occurredAt ?? todayInTaipeiString());
   const [pending, startTransition] = useTransition();
 
   function reset() {
+    if (editing) {
+      setFromId(editing.fromAccountId);
+      setToId(editing.toAccountId);
+      setAmount(trimAmount(editing.amount));
+      setFee(Number(editing.feeAmount) > 0 ? trimAmount(editing.feeAmount) : "");
+      setNote(editing.note ?? "");
+      setOccurredAt(editing.occurredAt);
+      return;
+    }
     const first = accounts.find((a) => a.id === defaultFromId) ?? accounts[0];
     setFromId(first?.id ?? "");
     setToId(accounts.find((a) => a.id !== first?.id && a.currency === first?.currency)?.id ?? "");
@@ -69,21 +97,23 @@ export function TransferDialog({
   function handleSubmit() {
     if (!fromId || !toId || !amount || Number(amount) <= 0) return;
     startTransition(async () => {
-      const result = await createTransfer({
+      const values = {
         fromAccountId: fromId,
         toAccountId: toId,
         amount: Number(amount),
         fee: fee ? Number(fee) : undefined,
         note: note || undefined,
         occurredAt,
-      });
+      };
+      const result = editing ? await updateTransfer({ id: editing.id, ...values }) : await createTransfer(values);
       if (isFail(result)) {
         toast.error(result.error);
         return;
       }
-      toast.success("已轉帳");
-      reset();
+      toast.success(editing ? "已更新轉帳" : "已轉帳");
+      if (!editing) reset();
       setOpen(false);
+      if (editing) router.refresh();
     });
   }
 
@@ -101,7 +131,7 @@ export function TransferDialog({
       {!controlled && <DialogTrigger render={<Button variant="outline" />}>轉帳</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>帳戶轉帳</DialogTitle>
+          <DialogTitle>{editing ? "編輯轉帳" : "帳戶轉帳"}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
@@ -206,7 +236,7 @@ export function TransferDialog({
             onClick={handleSubmit}
             disabled={pending || !amount || Number(amount) <= 0 || !toId || fromId === toId}
           >
-            {pending ? "轉帳中…" : "確認轉帳"}
+            {pending ? (editing ? "儲存中…" : "轉帳中…") : editing ? "儲存" : "確認轉帳"}
           </Button>
         </DialogFooter>
       </DialogContent>

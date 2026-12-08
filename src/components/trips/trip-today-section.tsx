@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ChevronRight, Plane } from "lucide-react";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { isDevAdmin } from "@/lib/entitlements";
 import { todayInTaipeiString } from "@/lib/date";
-import { listTripsLite, tripCovering, tripDays, tripTint, TRIPS_FOR_EVERYONE } from "@/lib/trips";
+import { getTrip, listTripsLite, tripCovering, tripDays, tripTint, TRIPS_FOR_EVERYONE } from "@/lib/trips";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,8 @@ export async function TripTodaySection({ userId }: { userId: string }) {
   const trip = tripCovering(await listTripsLite(userId), today);
   if (!trip) return null;
 
-  const rows = await db
+  const [rows, full] = await Promise.all([
+    db
     .select({
       type: transactions.type,
       amount: transactions.amount,
@@ -33,17 +34,22 @@ export async function TripTodaySection({ userId }: { userId: string }) {
         eq(transactions.userId, userId),
         eq(transactions.tripId, trip.id),
         inArray(transactions.type, ["expense", "income"]),
-        gte(transactions.occurredAt, trip.startDate),
-        lte(transactions.occurredAt, trip.endDate),
       ),
-    );
+    ),
+    getTrip(userId, trip.id),
+  ]);
+  // 旅途中 = dated inside the trip; the budget covers the whole trip,
+  // 出發前 bookings included.
   let during = 0;
+  let wholeTrip = 0;
   let todaySpent = 0;
   for (const r of rows) {
     const v = (r.type === "expense" ? 1 : -1) * Number(r.amount) * Number(r.exchangeRate);
-    during += v;
+    wholeTrip += v;
+    if (r.occurredAt >= trip.startDate && r.occurredAt <= trip.endDate) during += v;
     if (r.occurredAt === today) todaySpent += v;
   }
+  const budget = full?.budget ? Number(full.budget) : null;
   const total = tripDays(trip);
   const day = tripDays({ startDate: trip.startDate, endDate: today });
 
@@ -79,6 +85,12 @@ export async function TripTodaySection({ userId }: { userId: string }) {
             <span className="font-semibold tabular-nums">{money(todaySpent)}</span>
           </div>
         </div>
+        {budget !== null && budget > 0 && (
+          <span className={cn("text-xs tabular-nums", wholeTrip > budget ? "text-destructive" : "text-muted-foreground")}>
+            預算 {money(budget)} ·{" "}
+            {wholeTrip > budget ? `超出 ${money(wholeTrip - budget)}` : `還能花 ${money(budget - wholeTrip)}`}
+          </span>
+        )}
       </Link>
     </Reveal>
   );

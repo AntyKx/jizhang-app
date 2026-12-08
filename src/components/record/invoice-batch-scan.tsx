@@ -16,6 +16,7 @@ import { itemsToNote, parseEInvoice, type EInvoice } from "@/lib/einvoice/qr";
 import { readInvoiceFromFile, scanForInvoiceCodes } from "@/lib/einvoice/find-qr";
 import { cn } from "@/lib/utils";
 import { AccountChips } from "@/components/accounts/account-chips";
+import { TripField, type TripChoice } from "@/components/trips/trip-field";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null; type: "income" | "expense" };
 type Account = { id: string; name: string; type: AccountType; currency: string };
@@ -77,6 +78,9 @@ export function InvoiceBatchScan({
   const [loadingReview, setLoadingReview] = useState(false);
   const [accountId, setAccountId] = useState(defaultAccountId);
   const [saving, setSaving] = useState(false);
+  // "auto" = each invoice goes to whichever trip covers its own date (the
+  // server decides per row); a picked trip or 不加入 applies to all of them.
+  const [tripChoice, setTripChoice] = useState<TripChoice>("auto");
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -247,6 +251,7 @@ export function InvoiceBatchScan({
         note: r.note.trim() || undefined,
         occurredAt: r.invoice.date,
         invoiceNumber: r.invoice.invoiceNumber,
+        tripId: tripChoice === "auto" ? undefined : tripChoice,
       }).catch(() => null);
       if (created && !isFail(created)) ok++;
       else failures.push(r.invoice.invoiceNumber);
@@ -288,6 +293,14 @@ export function InvoiceBatchScan({
               onChange={(a) => setAccountId(a.id)}
             />
           </div>
+        )}
+
+        {review.length > 0 && (
+          <TripField
+            date={review.reduce((d, r) => (r.invoice.date > d ? r.invoice.date : d), review[0].invoice.date)}
+            choice={tripChoice}
+            onChoice={setTripChoice}
+          />
         )}
 
         <ul className="flex flex-col gap-2">

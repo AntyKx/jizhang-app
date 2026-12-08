@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, categories, transactions } from "@/db/schema";
+import { accounts, categories, transactions, trips } from "@/db/schema";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { getCategoryBreakdown } from "@/lib/stats/category-queries";
 import type { StatsRange } from "@/lib/stats/range";
@@ -20,6 +20,7 @@ export type ExportRow = {
   amountTWD: number;
   paymentMethod: string;
   note: string;
+  trip: string;
 };
 
 // Full, all-time export of every transaction — this is the "take my data
@@ -40,9 +41,11 @@ export async function getExportTransactions(userId: string): Promise<ExportRow[]
         accountId: transactions.accountId,
         toAccountId: transactions.toAccountId,
         categoryName: categories.name,
+        tripName: trips.name,
       })
       .from(transactions)
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .leftJoin(trips, eq(transactions.tripId, trips.id))
       .where(eq(transactions.userId, userId))
       .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt)),
     db
@@ -65,10 +68,11 @@ export async function getExportTransactions(userId: string): Promise<ExportRow[]
     amountTWD: Number(r.amount) * Number(r.exchangeRate),
     paymentMethod: paymentMethodLabel(r.paymentMethod),
     note: r.note ?? "",
+    trip: r.tripName ?? "",
   }));
 }
 
-const csvHeader = ["日期", "類型", "分類", "帳戶", "轉入帳戶", "金額", "手續費", "幣別", "換算金額(TWD)", "付款方式", "備註"];
+const csvHeader = ["日期", "類型", "分類", "帳戶", "轉入帳戶", "金額", "手續費", "幣別", "換算金額(TWD)", "付款方式", "備註", "旅程"];
 
 function csvEscape(value: string | number): string {
   const s = String(value);
@@ -81,7 +85,7 @@ export function toCsv(rows: ExportRow[]): string {
   const lines = [csvHeader.join(",")];
   for (const r of rows) {
     lines.push(
-      [r.occurredAt, r.type, r.category, r.account, r.toAccount, r.amount, r.fee, r.currency, r.amountTWD.toFixed(2), r.paymentMethod, r.note]
+      [r.occurredAt, r.type, r.category, r.account, r.toAccount, r.amount, r.fee, r.currency, r.amountTWD.toFixed(2), r.paymentMethod, r.note, r.trip]
         .map(csvEscape)
         .join(","),
     );
@@ -104,6 +108,7 @@ export async function toWorkbookBuffer(rows: ExportRow[]): Promise<ExcelJS.Buffe
     { header: "換算金額(TWD)", key: "amountTWD", width: 16 },
     { header: "付款方式", key: "paymentMethod", width: 10 },
     { header: "備註", key: "note", width: 24 },
+    { header: "旅程", key: "trip", width: 16 },
   ];
   sheet.getRow(1).font = { bold: true };
   for (const r of rows) sheet.addRow(r);

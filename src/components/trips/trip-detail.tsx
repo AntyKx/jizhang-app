@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { zhTW } from "date-fns/locale";
-import { ListChecks, Pencil, Plane } from "lucide-react";
+import { ListChecks, Pencil, Plane, ReceiptText } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { CategoryIconBadge } from "@/components/category-icon";
 import { getCategoryColor } from "@/components/stats/chart-colors";
@@ -13,7 +13,7 @@ import { tripDays, tripTint } from "@/lib/trip-utils";
 import type { TripTx } from "@/lib/trips";
 import { cn } from "@/lib/utils";
 
-type Phase = "all" | "before" | "during";
+type Phase = "all" | "before" | "during" | "after";
 
 const money = (n: number) => `NT$${Math.round(n).toLocaleString("en-US")}`;
 
@@ -34,9 +34,16 @@ export function TripDetail({
   const [editing, setEditing] = useState(false);
   const days = tripDays(trip);
 
-  const phaseOf = (t: TripTx): "before" | "during" => (t.occurredAt < trip.startDate ? "before" : "during");
-  const before = transactions.filter((t) => phaseOf(t) === "before").reduce((s, t) => s + spend(t), 0);
-  const during = transactions.filter((t) => phaseOf(t) !== "before").reduce((s, t) => s + spend(t), 0);
+  // 回程後 = late card charges and the like, dated after the trip; counted
+  // apart so 旅途中 matches the home card (dates inside the trip only).
+  const phaseOf = (t: TripTx): "before" | "during" | "after" =>
+    t.occurredAt < trip.startDate ? "before" : t.occurredAt > trip.endDate ? "after" : "during";
+  const sumPhase = (p: "before" | "during" | "after") =>
+    transactions.filter((t) => phaseOf(t) === p).reduce((s, t) => s + spend(t), 0);
+  const before = sumPhase("before");
+  const during = sumPhase("during");
+  const after = sumPhase("after");
+  const hasAfter = transactions.some((t) => phaseOf(t) === "after");
   const shown = transactions.filter((t) => phase === "all" || phaseOf(t) === phase);
   const shownTotal = shown.reduce((s, t) => s + spend(t), 0);
   // Days elapsed so far, for the per-day average while the trip is on.
@@ -97,8 +104,8 @@ export function TripDetail({
           <Plane className="size-4" strokeWidth={1.75} />
           這趟總共花了
         </span>
-        <span className="text-3xl font-bold tabular-nums">{money(before + during)}</span>
-        <div className="grid grid-cols-3 gap-2 text-sm">
+        <span className="text-3xl font-bold tabular-nums">{money(before + during + after)}</span>
+        <div className={cn("grid gap-2 text-sm", hasAfter ? "grid-cols-2" : "grid-cols-3")}>
           <div className="flex flex-col">
             <span className="text-xs text-[#6f6259]">出發前</span>
             <span className="font-semibold tabular-nums">{money(before)}</span>
@@ -107,6 +114,12 @@ export function TripDetail({
             <span className="text-xs text-[#6f6259]">旅途中</span>
             <span className="font-semibold tabular-nums">{money(during)}</span>
           </div>
+          {hasAfter && (
+            <div className="flex flex-col">
+              <span className="text-xs text-[#6f6259]">回程後</span>
+              <span className="font-semibold tabular-nums">{money(after)}</span>
+            </div>
+          )}
           <div className="flex flex-col">
             <span className="text-xs text-[#6f6259]">旅途中每天</span>
             <span className="font-semibold tabular-nums">{daysSoFar > 0 ? money(during / daysSoFar) : "–"}</span>
@@ -114,13 +127,24 @@ export function TripDetail({
         </div>
       </div>
 
-      <Link
-        href={`/trips/${trip.id}/add`}
-        className="flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium"
-      >
-        <ListChecks className="size-4" strokeWidth={1.75} />
-        加入以前的交易
-      </Link>
+      {trip.budget !== null && trip.budget > 0 && <TripBudgetBar budget={trip.budget} spent={before + during + after} />}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href={`/trips/${trip.id}/add`}
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium"
+        >
+          <ListChecks className="size-4" strokeWidth={1.75} />
+          加入以前的交易
+        </Link>
+        <Link
+          href={`/trips/${trip.id}/receipt`}
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium"
+        >
+          <ReceiptText className="size-4" strokeWidth={1.75} />
+          旅程收據
+        </Link>
+      </div>
 
       {transactions.length === 0 ? (
         <p className="py-6 text-center text-sm text-pretty text-muted-foreground">
@@ -134,6 +158,7 @@ export function TripDetail({
                 ["all", "全部"],
                 ["before", "出發前"],
                 ["during", "旅途中"],
+                ...(hasAfter ? ([["after", "回程後"]] as const) : []),
               ] as const
             ).map(([k, l]) => (
               <button
@@ -221,7 +246,29 @@ export function TripDetail({
         </>
       )}
 
-      <TripFormSheet key={`${trip.name}|${trip.startDate}|${trip.endDate}|${trip.color}|${trip.place}`} open={editing} onOpenChange={setEditing} trip={trip} />
+      <TripFormSheet key={`${trip.name}|${trip.startDate}|${trip.endDate}|${trip.color}|${trip.place}|${trip.budget}`} open={editing} onOpenChange={setEditing} trip={trip} />
+    </div>
+  );
+}
+
+// 預算 progress for the whole trip (出發前 included).
+export function TripBudgetBar({ budget, spent, compact = false }: { budget: number; spent: number; compact?: boolean }) {
+  const left = budget - spent;
+  const pct = Math.min(100, Math.max(0, (spent / budget) * 100));
+  const over = left < 0;
+  return (
+    <div className={cn("flex flex-col gap-1.5", !compact && "rounded-2xl border bg-card p-4")}>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className={cn(compact ? "text-xs text-muted-foreground" : "font-semibold")}>
+          預算 {money(budget)}
+        </span>
+        <span className={cn("tabular-nums", compact ? "text-xs" : "text-sm font-medium", over ? "text-destructive" : "text-income")}>
+          {over ? `超出 ${money(-left)}` : `還能花 ${money(left)}`}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }

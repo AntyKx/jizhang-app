@@ -153,6 +153,7 @@ export async function buildBackup(userId: string) {
         startDate: trips.startDate,
         endDate: trips.endDate,
         color: trips.color,
+        budget: trips.budget,
       })
       .from(trips)
       .where(eq(trips.userId, userId)),

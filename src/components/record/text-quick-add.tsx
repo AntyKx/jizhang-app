@@ -27,6 +27,7 @@ import { todayInTaipeiString } from "@/lib/date";
 import { AiParsedNote } from "@/components/record/ai-parsed-note";
 import { TypeToggle } from "@/components/record/type-toggle";
 import { AccountChips } from "@/components/accounts/account-chips";
+import { TripField, useEffectiveTripId, type TripChoice } from "@/components/trips/trip-field";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null; type: "income" | "expense" };
 type Account = { id: string; name: string; type: AccountType; currency: string };
@@ -72,6 +73,8 @@ export function TextQuickAdd({
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [tripChoice, setTripChoice] = useState<TripChoice>("auto");
+  const tripId = useEffectiveTripId(tripChoice, draft?.occurredAt ?? todayInTaipeiString());
   const [amountText, setAmountText] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
   const [accountId, setAccountId] = useState(defaultAccountId);
@@ -100,6 +103,7 @@ export function TextQuickAdd({
     if (!input) return;
     setParsing(true);
     setParseFailed(false);
+    setTripChoice("auto");
     try {
       const res = await fetch("/api/quick-add", {
         method: "POST",
@@ -265,6 +269,7 @@ export function TextQuickAdd({
         merchant: draft.merchant ?? undefined,
         note: draft.note ?? undefined,
         occurredAt: draft.occurredAt,
+        tripId,
         splitParticipants:
           draft.type === "expense" && isSharedExpense
             ? splitParticipants.map((p) => ({ name: p.name, amount: Number(p.amount) }))
@@ -430,6 +435,10 @@ export function TextQuickAdd({
               onChange={(e) => setDraft({ ...draft, occurredAt: e.target.value })}
             />
           </div>
+
+          {!isTheirs && draft.occurredAt && (
+            <TripField date={draft.occurredAt} choice={tripChoice} onChoice={setTripChoice} />
+          )}
 
           <Button
             onClick={handleConfirm}

@@ -9,6 +9,7 @@ import { BottomSheet, BottomSheetContent, BottomSheetTitle } from "@/components/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AmountKeypadField } from "@/components/record/amount-keypad-field";
 import { isFail } from "@/lib/action-result";
 import { todayInTaipeiString } from "@/lib/date";
 import { TRIP_COLORS, type TripColor } from "@/lib/trip-utils";
@@ -24,7 +25,15 @@ function closeThenGo(close: () => void, go: () => void) {
   window.setTimeout(go, SHEET_CLOSE_MS);
 }
 
-export type TripFormValues = { id?: string; name: string; place: string | null; startDate: string; endDate: string; color: string };
+export type TripFormValues = {
+  id?: string;
+  name: string;
+  place: string | null;
+  startDate: string;
+  endDate: string;
+  color: string;
+  budget: number | null;
+};
 
 // New trip / edit trip. Editing also offers delete (records stay, untagged).
 export function TripFormSheet({
@@ -44,11 +53,12 @@ export function TripFormSheet({
   const [startDate, setStartDate] = useState(trip?.startDate ?? today);
   const [endDate, setEndDate] = useState(trip?.endDate ?? today);
   const [color, setColor] = useState<TripColor>((trip?.color as TripColor) ?? "sky");
+  const [budget, setBudget] = useState(trip?.budget ? String(trip.budget) : "");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function save() {
     startTransition(async () => {
-      const input = { name, place, startDate, endDate, color };
+      const input = { name, place, startDate, endDate, color, budget: budget ? Number(budget) : null };
       const result = trip?.id ? await updateTrip(trip.id, input) : await createTrip(input);
       if (isFail(result)) {
         toast.error(result.error);
@@ -101,6 +111,10 @@ export function TripFormSheet({
             <Label htmlFor="trip-end">回程</Label>
             <Input id="trip-end" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
           </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>預算（選填，台幣）</Label>
+          <AmountKeypadField value={budget} onChange={setBudget} className="h-11 rounded-xl text-lg" label="這趟的預算" />
         </div>
         <div className="flex flex-col gap-2">
           <Label>顏色</Label>

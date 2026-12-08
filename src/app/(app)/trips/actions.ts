@@ -18,10 +18,14 @@ const tripSchema = z
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     color: z.enum(Object.keys(TRIP_COLORS) as [keyof typeof TRIP_COLORS]),
+    // TWD; null/0 = no budget.
+    budget: z.number().min(0).max(1e10).nullable().optional(),
   })
   .refine((v) => v.endDate >= v.startDate, { message: "回程日期不能早於出發日期" });
 
 export type TripInput = z.input<typeof tripSchema>;
+
+const budgetValue = (b: number | null | undefined) => (b ? String(Math.round(b * 100) / 100) : null);
 
 async function requireTripsUser() {
   const userId = await requireUserId();
@@ -44,7 +48,7 @@ export async function createTrip(input: TripInput) {
   }
   const [row] = await db
     .insert(trips)
-    .values({ userId, ...parsed.data, place: parsed.data.place || null })
+    .values({ userId, ...parsed.data, place: parsed.data.place || null, budget: budgetValue(parsed.data.budget) })
     .returning({ id: trips.id });
   revalidateTrips();
   return { id: row.id };
@@ -56,7 +60,7 @@ export async function updateTrip(id: string, input: TripInput) {
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "資料有誤");
   await db
     .update(trips)
-    .set({ ...parsed.data, place: parsed.data.place || null })
+    .set({ ...parsed.data, place: parsed.data.place || null, budget: budgetValue(parsed.data.budget) })
     .where(and(eq(trips.id, id), eq(trips.userId, userId)));
   revalidateTrips();
 }

@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { getTripTransactions } from "@/lib/trips";
 import { db } from "@/db";
 import { categories, transactions } from "@/db/schema";
 import type { StatsRange } from "@/lib/stats/range";
@@ -122,5 +123,53 @@ export async function getReceiptData(userId: string, range: StatsRange): Promise
     incomeLines: toLines(incomeByCat, MAX_LINES.income),
     txCount: rows.length,
     months,
+  };
+}
+
+// 旅程 receipt: every record filed under the trip (出發前 bookings included),
+// by category. Same netting as the month receipt — a refund booked as a
+// negative expense comes off its category.
+export async function getTripReceiptData(userId: string, tripId: string): Promise<ReceiptData> {
+  const rows = await getTripTransactions(userId, tripId);
+  const expenseByCat = new Map<string, number>();
+  const incomeByCat = new Map<string, number>();
+  let expenseTotal = 0;
+  let incomeTotal = 0;
+  for (const r of rows) {
+    const name = r.categoryName ?? "未分類";
+    if (r.type === "expense") {
+      expenseTotal += r.amount;
+      expenseByCat.set(name, (expenseByCat.get(name) ?? 0) + r.amount);
+    } else {
+      incomeTotal += r.amount;
+      incomeByCat.set(name, (incomeByCat.get(name) ?? 0) + r.amount);
+    }
+  }
+  return {
+    expenseTotal,
+    incomeTotal,
+    expenseLines: toLines(expenseByCat, MAX_LINES.expense),
+    incomeLines: toLines(incomeByCat, MAX_LINES.income),
+    txCount: rows.length,
+    months: null,
+  };
+}
+
+// Locked users' 旅程 receipt preview: made-up trip spending.
+export function sampleTripReceiptData(): ReceiptData {
+  const expenseLines = [
+    { name: "住宿", amount: 12800 },
+    { name: "交通", amount: 6400 },
+    { name: "餐飲", amount: 5200 },
+    { name: "購物", amount: 3100 },
+    { name: "門票", amount: 1600 },
+  ];
+  return {
+    expenseTotal: expenseLines.reduce((s, l) => s + l.amount, 0),
+    incomeTotal: 1500,
+    expenseLines,
+    incomeLines: [{ name: "退款", amount: 1500 }],
+    txCount: 37,
+    months: null,
   };
 }

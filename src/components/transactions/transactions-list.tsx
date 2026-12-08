@@ -28,6 +28,8 @@ import { isFail } from "@/lib/action-result";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { cn } from "@/lib/utils";
 import { toastDeletedTransaction, toastDeletedTransfer } from "@/lib/transactions/undo-delete";
+import { TransferDialog } from "@/components/accounts/transfer-dialog";
+import { EditAdjustmentDialog } from "@/components/accounts/edit-adjustment-dialog";
 import type {
   Account,
   AccountInfo,
@@ -46,11 +48,15 @@ export type { Account, AccountInfo, Category, ListItem, RegularItem, TransferLis
 export function TransferRow({
   item,
   accountsById,
+  accounts,
 }: {
   item: TransferListItem;
   accountsById: Record<string, AccountInfo>;
+  // Active accounts, for the edit dialog a tap opens.
+  accounts: Account[];
 }) {
   const router = useRouter();
+  const [editOpen, setEditOpen] = useState(false);
 
   const from = accountsById[item.fromAccountId];
   const to = item.toAccountId ? accountsById[item.toAccountId] : undefined;
@@ -67,9 +73,39 @@ export function TransferRow({
     router.refresh();
   }
 
+  // Archived (or deleted) accounts aren't in `accounts`; their rows stay
+  // delete-only rather than opening a picker that can't show them.
+  function openEdit() {
+    const ids = [item.fromAccountId, ...(item.toAccountId ? [item.toAccountId] : [])];
+    if (!isAdjustment && !item.toAccountId) {
+      toast.error("轉入帳戶已刪除，這筆轉帳無法編輯");
+      return;
+    }
+    if (!ids.every((id) => accounts.some((a) => a.id === id))) {
+      toast.error("帳戶已封存，這筆紀錄無法編輯");
+      return;
+    }
+    setEditOpen(true);
+  }
+
   if (isAdjustment) {
     const { text, isInflow } = formatSignedAmount({ type: "income", amount: item.amount });
     return (
+      <>
+      {editOpen && (
+        <EditAdjustmentDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          adjustment={{
+            id: item.id,
+            amount: item.amount,
+            note: item.note,
+            occurredAt: item.occurredAt,
+            accountName: from?.name ?? null,
+            currency: accounts.find((a) => a.id === item.fromAccountId)?.currency,
+          }}
+        />
+      )}
       <SwipeToDelete
         actions={[
           {
@@ -79,6 +115,7 @@ export function TransferRow({
             className: "bg-destructive text-white",
           },
         ]}
+        onTap={openEdit}
       >
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -95,7 +132,9 @@ export function TransferRow({
                   </span>
                 )}
               </div>
-              <span className="truncate text-muted-foreground text-xs">{item.occurredAt}・不計入收支</span>
+              <span className="truncate text-muted-foreground text-xs">
+                {item.occurredAt}・不計入收支{item.note ? `・${item.note}` : ""}
+              </span>
             </div>
           </div>
           <span className={cn("shrink-0 font-semibold tabular-nums", isInflow ? "text-income" : "text-destructive")}>
@@ -103,10 +142,28 @@ export function TransferRow({
           </span>
         </div>
       </SwipeToDelete>
+      </>
     );
   }
 
   return (
+    <>
+    {editOpen && item.toAccountId && (
+      <TransferDialog
+        accounts={accounts}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        editing={{
+          id: item.id,
+          fromAccountId: item.fromAccountId,
+          toAccountId: item.toAccountId,
+          amount: item.amount,
+          feeAmount: item.feeAmount,
+          note: item.note,
+          occurredAt: item.occurredAt,
+        }}
+      />
+    )}
     <SwipeToDelete
       actions={[
         {
@@ -116,6 +173,7 @@ export function TransferRow({
           className: "bg-destructive text-white",
         },
       ]}
+      onTap={openEdit}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -156,6 +214,7 @@ export function TransferRow({
         <span className="shrink-0 font-semibold tabular-nums">{Number(item.amount).toLocaleString("zh-TW")}</span>
       </div>
     </SwipeToDelete>
+    </>
   );
 }
 
@@ -506,7 +565,7 @@ export function TransactionsList({
                     >
                       {node.items.map((item) =>
                         item.kind === "transfer" ? (
-                          <TransferRow key={item.id} item={item} accountsById={accountsById} />
+                          <TransferRow key={item.id} item={item} accountsById={accountsById} accounts={accounts} />
                         ) : (
                           <RegularRow
                             key={item.id}
@@ -518,7 +577,7 @@ export function TransactionsList({
                       )}
                     </SettlementGroupRow>
                   ) : node.kind === "transfer" ? (
-                    <TransferRow key={node.id} item={node} accountsById={accountsById} />
+                    <TransferRow key={node.id} item={node} accountsById={accountsById} accounts={accounts} />
                   ) : (
                     <RegularRow
                       key={node.id}

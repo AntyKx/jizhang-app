@@ -67,6 +67,12 @@ export default async function TripsPage() {
                   <div className="flex flex-col">
                     <span className="text-xs text-[#6f6259]">旅程總花費 · 共 {t.count} 筆</span>
                     <span className="text-2xl font-bold tabular-nums">{money(t.total)}</span>
+                    {t.budget !== null && t.budget > 0 && (
+                      <span className="text-xs text-[#6f6259] tabular-nums">
+                        預算 {money(t.budget)} ·{" "}
+                        {t.total > t.budget ? `超出 ${money(t.total - t.budget)}` : `還能花 ${money(t.budget - t.total)}`}
+                      </span>
+                    )}
                   </div>
                   <ChevronRight className="size-5 text-[#6f6259]" />
                 </div>

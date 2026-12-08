@@ -26,6 +26,7 @@ import { dismissHint, useHintDismissed } from "@/components/onboarding/gesture-h
 import { track } from "@/lib/analytics/track";
 import { TypeToggle } from "@/components/record/type-toggle";
 import { AccountChips } from "@/components/accounts/account-chips";
+import { TripField, useEffectiveTripId, type TripChoice } from "@/components/trips/trip-field";
 
 // 「新」 badge on 連續掃描發票 until it's opened once on this device.
 const BATCH_SCAN_NEW_BADGE = "batch-scan-new";
@@ -67,6 +68,8 @@ export function ReceiptScanQuickAdd({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [tripChoice, setTripChoice] = useState<TripChoice>("auto");
+  const tripId = useEffectiveTripId(tripChoice, draft?.occurredAt ?? todayInTaipeiString());
   const [amountText, setAmountText] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
   const [accountId, setAccountId] = useState(defaultAccountId);
@@ -93,6 +96,7 @@ export function ReceiptScanQuickAdd({
     setPreviewUrl(URL.createObjectURL(file));
     setParsing(true);
     setParseFailed(false);
+    setTripChoice("auto");
     setInvoiceNumber(null);
     setAlreadyRecordedOn(null);
     try {
@@ -182,6 +186,7 @@ export function ReceiptScanQuickAdd({
           note: draft.note ?? undefined,
           occurredAt: draft.occurredAt,
           invoiceNumber: invoiceNumber ?? undefined,
+          tripId,
           splitParticipants:
             draft.type === "expense" && isSharedExpense
               ? splitParticipants.map((p) => ({ name: p.name, amount: Number(p.amount) }))
@@ -424,6 +429,8 @@ export function ReceiptScanQuickAdd({
               onChange={(e) => setDraft({ ...draft, occurredAt: e.target.value })}
             />
           </div>
+
+          {draft.occurredAt && <TripField date={draft.occurredAt} choice={tripChoice} onChoice={setTripChoice} />}
 
           <Button
             onClick={handleConfirm}

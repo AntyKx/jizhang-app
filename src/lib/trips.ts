@@ -22,7 +22,7 @@ export async function countTrips(userId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-export type TripSummary = TripLite & { place: string | null; total: number; count: number };
+export type TripSummary = TripLite & { place: string | null; budget: number | null; total: number; count: number };
 
 // Every trip with its spending total and number of records. Total =
 // expenses minus any income filed under the trip — income on a trip is
@@ -38,6 +38,7 @@ export async function listTripSummaries(userId: string): Promise<TripSummary[]> 
         startDate: trips.startDate,
         endDate: trips.endDate,
         color: trips.color,
+        budget: trips.budget,
       })
       .from(trips)
       .where(eq(trips.userId, userId))
@@ -55,6 +56,7 @@ export async function listTripSummaries(userId: string): Promise<TripSummary[]> 
   const byTrip = new Map(totals.filter((t) => t.tripId).map((t) => [t.tripId!, t]));
   return rows.map((r) => ({
     ...r,
+    budget: r.budget === null ? null : Number(r.budget),
     total: Number(byTrip.get(r.id)?.total ?? 0),
     count: byTrip.get(r.id)?.count ?? 0,
   }));

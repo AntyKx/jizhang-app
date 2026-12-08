@@ -210,6 +210,8 @@ export const trips = pgTable("trips", {
   startDate: date("start_date").notNull(),
   endDate: date("end_date").notNull(),
   color: text("color").notNull().default("sky"),
+  // Optional TWD spending cap for the whole trip (出發前 included).
+  budget: numeric("budget", { precision: 14, scale: 2 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("trips_user_idx").on(table.userId),

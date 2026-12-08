@@ -36,9 +36,12 @@ function isIosWeb() {
 export function ReceiptViewer({
   today,
   locked,
+  trip,
 }: {
   today: string;
   locked: boolean;
+  // A 旅程 receipt: one fixed picture, no month/year controls.
+  trip?: { id: string; name: string; startDate: string };
 }) {
   const todayDate = parse(today, "yyyy-MM-dd", new Date());
   const [unit, setUnit] = useState<Unit>("month");
@@ -54,12 +57,20 @@ export function ReceiptViewer({
   const current =
     unit === "year" ? startOfYear(todayDate) : startOfMonth(todayDate);
   const atLatest = start >= current;
-  const params = { range: unit, date: format(start, "yyyy-MM-dd"), palette };
+  const params: Record<string, string> = trip
+    ? { trip: trip.id, palette }
+    : { range: unit, date: format(start, "yyyy-MM-dd"), palette };
   const src = `/api/export/receipt?${new URLSearchParams(
     locked ? { ...params, sample: "1" } : params
   )}`;
-  const label =
-    unit === "year" ? format(start, "yyyy 年") : format(start, "yyyy 年 M 月");
+  const label = trip
+    ? `「${trip.name}」`
+    : unit === "year"
+      ? format(start, "yyyy 年")
+      : format(start, "yyyy 年 M 月");
+  const shareName = trip
+    ? `小熊記帳本-旅程-${trip.startDate}.png`
+    : `小熊記帳本-${format(start, unit === "year" ? "yyyy" : "yyyy-MM")}.png`;
 
   // On iOS (web/PWA) the button opens the system share sheet with the PNG —
   // 「儲存影像」 puts it in the photo album; a web page can't write to Photos
@@ -78,7 +89,7 @@ export function ReceiptViewer({
       .then((r) => (r.ok ? r.blob() : null))
       .then((blob) => {
         if (cancelled || !blob) return;
-        const file = new File([blob], `小熊記帳本-${params.date.slice(0, unit === "year" ? 4 : 7)}.png`, {
+        const file = new File([blob], shareName, {
           type: "image/png",
         });
         if (navigator.canShare({ files: [file] })) setShared({ src, file });
@@ -87,7 +98,7 @@ export function ReceiptViewer({
     return () => {
       cancelled = true;
     };
-    // params.date/unit are derived from src.
+    // shareName is derived from the same inputs as src.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, locked, imageReady]);
 
@@ -144,6 +155,8 @@ export function ReceiptViewer({
 
   return (
     <div className="flex flex-col gap-4">
+      {!trip && (
+      <>
       <div className="flex h-9 items-center gap-1 rounded-lg bg-muted p-1">
         {(["month", "year"] as const).map((u) => (
           <button
@@ -182,6 +195,8 @@ export function ReceiptViewer({
           <ChevronRight className="size-5" />
         </Button>
       </div>
+      </>
+      )}
 
       <div className="relative min-h-80 overflow-hidden rounded-xl">
         {locked && !loading && (
@@ -198,7 +213,7 @@ export function ReceiptViewer({
         <img
           key={src}
           src={src}
-          alt={`${label}收支收據`}
+          alt={trip ? `${label}旅程收據` : `${label}收支收據`}
           onLoad={() => {
             setLoading(false);
             setImageReady(true);
@@ -224,7 +239,7 @@ export function ReceiptViewer({
           </div>
           <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
             {[
-              "每個月、每一年的收支整理成一張圖",
+              trip ? "整趟旅程的花費整理成一張圖" : "每個月、每一年的收支整理成一張圖",
               "存到手機相簿，或分享給家人朋友",
               "顏色跟著你選的主題配色",
             ].map((p) => (
@@ -264,7 +279,7 @@ export function ReceiptViewer({
               role="status"
               className="animate-in fade-in slide-in-from-bottom-1 text-center text-sm font-medium text-income duration-300"
             >
-              儲存成功！{label}的收支收據已經存下來了
+              儲存成功！{label}的{trip ? "旅程" : "收支"}收據已經存下來了
             </p>
           ) : (
             <p className="text-center text-xs text-muted-foreground">收據顏色會跟著你選的主題配色</p>

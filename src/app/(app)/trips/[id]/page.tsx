@@ -25,6 +25,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
         startDate: trip.startDate,
         endDate: trip.endDate,
         color: trip.color,
+        budget: trip.budget === null ? null : Number(trip.budget),
       }}
       transactions={txs}
       today={todayInTaipeiString()}

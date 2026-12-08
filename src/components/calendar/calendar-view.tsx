@@ -273,7 +273,7 @@ export function CalendarView({
         {transferTransactions.length > 0 && (
           <StaggerList className="flex flex-col divide-y">
             {transferTransactions.map((t) => (
-              <TransferRow key={t.id} item={t} accountsById={accountsById} />
+              <TransferRow key={t.id} item={t} accountsById={accountsById} accounts={accounts} />
             ))}
           </StaggerList>
         )}

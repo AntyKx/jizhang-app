@@ -113,6 +113,8 @@ export const backupSchema = z.object({
         startDate: z.string(),
         endDate: z.string(),
         color: z.string(),
+        // Absent in backups made before 旅程預算 existed.
+        budget: z.string().regex(/^\d+(\.\d+)?$/).nullable().optional(),
       }),
     )
     .optional(),

@@ -118,7 +118,7 @@ export function AdjustBalanceDialog({
                       {formatAmount(Math.abs(delta))}
                     </span>
                   </span>
-                  <span className="text-xs text-muted-foreground">不會算進收入或支出統計，之後在明細左滑可刪除</span>
+                  <span className="text-xs text-muted-foreground">不會算進收入或支出統計，之後在明細點一下可修改、左滑可刪除</span>
                 </div>
               )}
             </div>
