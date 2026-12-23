@@ -10,8 +10,7 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 // split page's date-range sheet) instead of a 31-item dropdown. It's a day
 // of the month, not a date, so there's no month header or weekday row.
 // Expands inline rather than in a sheet: it lives inside the account
-// Dialogs, where a fixed overlay would get trapped by the Dialog's
-// transform (see AmountKeypadField's `inline`).
+// Dialogs, like AmountKeypadField's `inline`.
 export function StatementDayPicker({
   id,
   value,

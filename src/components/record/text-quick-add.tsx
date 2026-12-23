@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { focusOnMount } from "@/lib/text-field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createTransaction, deleteTransaction } from "@/app/(app)/transactions/actions";
@@ -322,7 +323,7 @@ export function TextQuickAdd({
           onChange={(e) => setText(e.target.value)}
           placeholder="午餐 120 元 麥當勞"
           rows={2}
-          autoFocus
+          ref={focusOnMount}
         />
         <Button
           type="button"

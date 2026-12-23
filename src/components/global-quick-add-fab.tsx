@@ -66,7 +66,7 @@ export function GlobalQuickAddFab({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="快速記帳"
-        className="fixed right-4 z-40 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
+        className="in-data-keyboard-open:invisible fixed right-4 z-40 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
         style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
       >
         <Plus className="size-5" strokeWidth={2.5} />

@@ -4,9 +4,11 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 
 import { cn } from "@/lib/utils"
+import { useBlurOnClose } from "@/lib/text-field"
 import { IosScrollLock } from "@/components/ui/ios-scroll-lock"
 
 function BottomSheet({ ...props }: DrawerPrimitive.Root.Props) {
+  useBlurOnClose(props.open)
   return <DrawerPrimitive.Root data-slot="bottom-sheet" swipeDirection="down" {...props} />
 }
 
@@ -36,7 +38,11 @@ function BottomSheetContent({
   return (
     <BottomSheetPortal>
       <BottomSheetBackdrop />
-      <DrawerPrimitive.Viewport className="fixed inset-x-0 bottom-0 z-50 flex justify-center">
+      {/* Focuses fields without iOS panning the whole screen first, and
+          scrolls the focused one clear of the keyboard. The sheet itself
+          sits on top of the keyboard through --kb-inset below. */}
+      <DrawerPrimitive.VirtualKeyboardProvider>
+      <DrawerPrimitive.Viewport className="fixed inset-x-0 bottom-(--kb-inset,0px) z-50 flex justify-center">
         <DrawerPrimitive.Popup
           data-slot="bottom-sheet-content"
           className={cn(
@@ -46,7 +52,7 @@ function BottomSheetContent({
             // (its own swipeDirection="down" dismiss, or a normal scroll of
             // its content), so it should never regain horizontal panning
             // even if the root's restriction ever changes again.
-            "touch-pan-y flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-b-0 bg-card pt-3 shadow-lg outline-none",
+            "touch-pan-y flex max-h-[min(85dvh,calc(100dvh_-_var(--vv-top,0px)_-_var(--kb-inset,0px)_-_env(safe-area-inset-top)_-_0.5rem))] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-b-0 bg-card pt-3 shadow-lg outline-none",
             // The swipe offset transform only applies WHILE swiping — left
             // on permanently (even as translateY(0)) it keeps the whole
             // sheet in a composited transform layer, and mobile browsers
@@ -73,12 +79,15 @@ function BottomSheetContent({
             // known WebKit combination that doesn't always clip reliably.
             // This div has no transform of its own, so it clips correctly
             // regardless of whatever's happening one level up.
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            // *:shrink-0: when the sheet runs out of height its fields must
+            // scroll, not get squeezed flat (flex children shrink by default).
+            className="flex min-h-0 flex-1 flex-col gap-4 *:shrink-0 overflow-x-hidden overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
             {children}
           </div>
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
+      </DrawerPrimitive.VirtualKeyboardProvider>
     </BottomSheetPortal>
   )
 }

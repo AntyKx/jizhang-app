@@ -31,7 +31,7 @@ export default function InstallPrompt() {
 
   return (
     <div
-      className={`fixed inset-x-0 z-40 mx-auto w-full max-w-md p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+      className={`in-data-keyboard-open:invisible fixed inset-x-0 z-40 mx-auto w-full max-w-md p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
         hasBottomNav ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]" : "bottom-0"
       }`}
     >

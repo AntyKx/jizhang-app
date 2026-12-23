@@ -9,6 +9,7 @@ import InstallPrompt from "@/components/install-prompt";
 import VersionBadge from "@/components/version-badge";
 import ServiceWorkerCleanup from "@/components/service-worker-cleanup";
 import { BearSplashScreen } from "@/components/bear-splash-screen";
+import { KeyboardViewport } from "@/components/keyboard-viewport";
 import { GestureLock } from "@/components/gesture-lock";
 import { NativeAuthListener } from "@/components/native-auth-listener";
 import { NativePurchasesInit } from "@/components/native-purchases-init";
@@ -70,6 +71,7 @@ export default function RootLayout({
           <ServiceWorkerCleanup />
           <UpdateChecker />
           <GestureLock />
+          <KeyboardViewport />
           <NativeAuthListener />
           <NativePurchasesInit />
           {children}

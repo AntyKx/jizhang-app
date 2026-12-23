@@ -6,6 +6,7 @@ import { Delete } from "lucide-react";
 import { gsap } from "@/lib/gsap";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { blurTextField } from "@/lib/text-field";
 
 type Op = "+" | "-" | "×" | "÷";
 type Key = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "00" | "." | "backspace" | "C" | "=" | Op;
@@ -112,10 +113,9 @@ export function AmountKeypadField({
   confirmLabel?: string;
   onConfirm?: () => void;
   // Expands the keypad in the normal flow right under the display instead
-  // of the bottom overlay panel. For call sites inside a centered Dialog:
-  // the Dialog's translate makes it the overlay's containing block, so the
-  // "fixed" panel ended up filling the Dialog itself and hid every other
-  // field (name, date, category) while typing.
+  // of the bottom overlay panel. For call sites inside a centered Dialog,
+  // where the overlay would hide the other fields (name, date, category)
+  // while typing.
   inline?: boolean;
   // Adds a +/− toggle next to the display, for values that can legitimately
   // go below zero (an account's opening balance — credit card debt, a loan).
@@ -141,8 +141,7 @@ export function AmountKeypadField({
   // Without that the panel (~420px) covered the display itself whenever the
   // form was short — the record sheet sizes to its content, so with few
   // fields the amount sat right where the panel slides up. Stays 0 inside a
-  // Dialog: there the overlay is laid out relative to the Dialog (see
-  // `inline`), not the screen.
+  // Dialog, which uses `inline` instead.
   const [panelHeight, setPanelHeight] = useState(0);
   useEffect(() => {
     const display = displayRef.current;
@@ -397,7 +396,12 @@ export function AmountKeypadField({
       type="button"
       onClick={() => {
         if (inline && open) close();
-        else setOpen(true);
+        else {
+          // A tap on a button doesn't reliably take focus out of a text
+          // field on iOS; the phone's keyboard would cover this one.
+          blurTextField();
+          setOpen(true);
+        }
       }}
       className={cn(
         "flex h-16 items-center justify-center rounded-2xl border bg-card text-3xl font-semibold tabular-nums transition-colors",

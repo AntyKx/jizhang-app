@@ -25,7 +25,9 @@ export function MainNav() {
   const active = links.find((link) => pathname.startsWith(link.href))?.href ?? "/more";
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-card/80">
+    // Out of the way while typing: in the Android app the page shrinks with
+    // the keyboard, which put the bar right on top of it.
+    <nav className="in-data-keyboard-open:invisible fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-card/80">
       <div ref={containerRef} className="relative isolate mx-auto flex max-w-md items-center justify-around px-2 py-2">
         <SlidingIndicator
           activeKey={active}

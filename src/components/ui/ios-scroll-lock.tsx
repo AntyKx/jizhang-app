@@ -35,6 +35,7 @@ function lock() {
   if (lockCount > 1) return;
   const { body } = document;
   const scrollY = window.scrollY;
+  const { pathname } = window.location;
   const previous = {
     position: body.style.position,
     top: body.style.top,
@@ -45,7 +46,8 @@ function lock() {
   Object.assign(body.style, { position: "fixed", top: `-${scrollY}px`, left: "0", right: "0", width: "100%" });
   restore = () => {
     Object.assign(body.style, previous);
-    window.scrollTo(0, scrollY);
+    // Closed by navigating away: the new page starts at its own top.
+    window.scrollTo(0, window.location.pathname === pathname ? scrollY : 0);
   };
 }
 
