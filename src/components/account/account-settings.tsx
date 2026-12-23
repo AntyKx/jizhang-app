@@ -41,10 +41,12 @@ export function AccountSettings({
   baseCurrency,
   defaultAccountId,
   accounts,
+  showUnreleasedThemes = false,
 }: {
   baseCurrency: string;
   defaultAccountId: string | null;
   accounts: { id: string; name: string }[];
+  showUnreleasedThemes?: boolean;
 }) {
   const { isLoaded, user } = useUser();
   const { signOut } = useClerk();
@@ -238,7 +240,7 @@ export function AccountSettings({
             <span className="text-sm font-medium">主題配色</span>
             <span className="text-xs text-muted-foreground">換掉整個 App 的顏色、首頁小熊和圖樣，只套用在這台裝置</span>
           </div>
-          <ThemePicker />
+          <ThemePicker showUnreleased={showUnreleasedThemes} />
         </div>
         <div className="flex items-center justify-between gap-3 px-1 py-3.5">
           <div className="flex flex-col">

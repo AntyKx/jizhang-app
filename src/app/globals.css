@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /* The 星空夜 palette is dark in both modes, so it opts into dark: too. */
-@custom-variant dark (&:is(.dark *, [data-palette="night"] *));
+@custom-variant dark (&:is(.dark *, [data-palette="night"] *, [data-palette="coffee"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -415,6 +415,114 @@ html[data-palette="night"] {
   --sidebar-ring: rgb(242 193 78 / 50%);
 }
 
+/* 黑咖啡: always dark (espresso + cream), like 星空夜. */
+html[data-palette="coffee"] {
+  color-scheme: dark;
+  --category-ink-lift: 40%;
+  --background: #1d1511;
+  --foreground: #f5eadb;
+  --card: #2b201a;
+  --card-foreground: #f5eadb;
+  --popover: #2b201a;
+  --popover-foreground: #f5eadb;
+  --primary: #e3bd8b;
+  --primary-foreground: #2a1a10;
+  --secondary: #3b2d24;
+  --secondary-foreground: #f3e4d0;
+  --muted: #3b2d24;
+  --muted-foreground: #bba791;
+  --accent: #5d4634;
+  --accent-foreground: #f5eadb;
+  --destructive: #ff9a86;
+  --income: #7fcfa4;
+  --warning: #f0c068;
+  --border: #45352b;
+  --input: #45352b;
+  --ring: color-mix(in oklch, #e3bd8b 50%, transparent);
+  --chart-1: #e3bd8b;
+  --chart-2: #8fb8c9;
+  --chart-3: #7fcfa4;
+  --chart-4: #c98d5f;
+  --chart-5: #ff9a86;
+  --sidebar: #2b201a;
+  --sidebar-foreground: #f5eadb;
+  --sidebar-primary: #e3bd8b;
+  --sidebar-primary-foreground: #2a1a10;
+  --sidebar-accent: #3b2d24;
+  --sidebar-accent-foreground: #f3e4d0;
+  --sidebar-border: #45352b;
+  --sidebar-ring: color-mix(in oklch, #e3bd8b 50%, transparent);
+}
+
+/* 聖誕: pine green controls under a wine-red home banner. Income is blue so
+   it doesn't read as just "the theme color". */
+html[data-palette="xmas"] {
+  --background: #f8f7f1;
+  --foreground: #1f2f28;
+  --card: #f0f3ea;
+  --card-foreground: #1f2f28;
+  --popover: #f0f3ea;
+  --popover-foreground: #1f2f28;
+  --primary: #24704b;
+  --primary-foreground: #fbfff9;
+  --secondary: #e2ebdc;
+  --secondary-foreground: #27473a;
+  --muted: #e2ebdc;
+  --muted-foreground: #586b60;
+  --accent: #f0d9a8;
+  --accent-foreground: #4a3208;
+  --destructive: #b3262f;
+  --income: #0f6f8a;
+  --warning: #8a5a0a;
+  --border: #d8e1d2;
+  --input: #d8e1d2;
+  --ring: color-mix(in oklch, #24704b 50%, transparent);
+  --chart-1: #24704b;
+  --chart-2: #2f7fa0;
+  --chart-3: #b3404a;
+  --sidebar: #f0f3ea;
+  --sidebar-foreground: #1f2f28;
+  --sidebar-primary: #24704b;
+  --sidebar-primary-foreground: #fbfff9;
+  --sidebar-accent: #e2ebdc;
+  --sidebar-accent-foreground: #27473a;
+  --sidebar-border: #d8e1d2;
+  --sidebar-ring: color-mix(in oklch, #24704b 50%, transparent);
+}
+html.dark[data-palette="xmas"] {
+  --background: #14211b;
+  --foreground: #eef5ee;
+  --card: #1d2e26;
+  --card-foreground: #eef5ee;
+  --popover: #1d2e26;
+  --popover-foreground: #eef5ee;
+  --primary: #7fcf9f;
+  --primary-foreground: #0e2418;
+  --secondary: #2a4036;
+  --secondary-foreground: #dcebdf;
+  --muted: #2a4036;
+  --muted-foreground: #a3b8aa;
+  --accent: #5a4a22;
+  --accent-foreground: #f6e8c4;
+  --destructive: #ff9a92;
+  --income: #7cc7e0;
+  --warning: #f0c068;
+  --border: #2f463b;
+  --input: #2f463b;
+  --ring: color-mix(in oklch, #7fcf9f 50%, transparent);
+  --chart-1: #7fcf9f;
+  --chart-2: #7cc7e0;
+  --chart-3: #ef8d8d;
+  --sidebar: #1d2e26;
+  --sidebar-foreground: #eef5ee;
+  --sidebar-primary: #7fcf9f;
+  --sidebar-primary-foreground: #0e2418;
+  --sidebar-accent: #2a4036;
+  --sidebar-accent-foreground: #dcebdf;
+  --sidebar-border: #2f463b;
+  --sidebar-ring: color-mix(in oklch, #7fcf9f 50%, transparent);
+}
+
 /* LINE-style theme dressing. Home banner colors per palette, the
    motif art (--theme-hero-deco) and the faint page pattern
    (--theme-pattern) — the last two are SVG URLs set on <html> by
@@ -429,6 +537,20 @@ html.dark[data-palette="sakura"] { --hero-a: #5c3343; --hero-b: #33222b; }
 html[data-palette="lavender"] { --hero-a: #c9b6f0; --hero-b: #eee8fb; }
 html.dark[data-palette="lavender"] { --hero-a: #463a72; --hero-b: #2a2442; }
 html[data-palette="night"] { --hero-a: #2d3a78; --hero-b: #1a2248; }
+html[data-palette="coffee"] { --hero-a: #4d3527; --hero-b: #2a1d16; }
+html[data-palette="xmas"] { --hero-a: #8a1e2d; --hero-b: #a9323d; }
+html.dark[data-palette="xmas"] { --hero-a: #6b1826; --hero-b: #331820; }
+/* 聖誕's banner is dark even in light mode, so it carries its own text and
+   progress-bar colors. */
+html[data-palette="xmas"] .theme-hero {
+  --foreground: #fff7f0;
+  --muted-foreground: #ffd9d3;
+  --destructive: #ffe0a0;
+  --primary: #ffe0a0;
+  --muted: rgb(255 255 255 / 20%);
+  --border: rgb(255 255 255 / 22%);
+  color: var(--foreground);
+}
 
 /* Cards under a color theme (option "A+C" picked 2026-11-19): a faint
    theme tint instead of near-white, no grey outline, a soft shadow in the
@@ -454,6 +576,10 @@ html[data-palette="night"] { --card: #212a50; }
     0 8px 22px -10px rgb(0 0 0 / 55%),
     0 0 0 1px color-mix(in oklch, var(--primary) 16%, transparent);
   --themed-card-divider: color-mix(in oklch, var(--primary) 16%, transparent);
+}
+html[data-palette="coffee"] {
+  --themed-card-shadow: 0 8px 22px -10px rgb(0 0 0 / 60%), 0 0 0 1px rgb(227 189 139 / 14%);
+  --themed-card-divider: rgb(227 189 139 / 16%);
 }
 html[data-palette="night"] {
   --themed-card-shadow: 0 8px 22px -10px rgb(127 162 255 / 45%), 0 0 0 1px rgb(127 162 255 / 12%);
@@ -495,6 +621,17 @@ html[data-palette="lavender"] {
   --heat-0: oklch(0.96 0.012 295); --heat-1: oklch(0.92 0.04 292); --heat-2: oklch(0.8 0.09 290);
   --heat-3: oklch(0.58 0.15 290); --heat-4: oklch(0.38 0.13 288);
   --heat-text-0: oklch(0.42 0.04 290); --heat-text-1: oklch(0.32 0.06 290); --heat-text-2: oklch(0.27 0.06 290);
+}
+/* 聖誕: green up to wine red for the biggest days. */
+html[data-palette="xmas"] {
+  --heat-0: #eef3ea; --heat-1: #c9dfcc; --heat-2: #86b896; --heat-3: #2f7a52; --heat-4: #7d1b2a;
+  --heat-text-0: #4c6156; --heat-text-1: #27473a; --heat-text-2: #12291d;
+}
+/* 黑咖啡: espresso cells up to cream — the biggest days are brightest. */
+html[data-palette="coffee"] {
+  --heat-0: #2b201a; --heat-1: #4d3829; --heat-2: #7a5839; --heat-3: #c39461; --heat-4: #f0cf9f;
+  --heat-text-0: #bba791; --heat-text-1: #f5eadb; --heat-text-2: #fff7ea;
+  --heat-text-3: #1d1209; --heat-text-4: #1d1209;
 }
 /* 星空夜: navy cells warming up to gold — the brightest day glows. */
 html[data-palette="night"] {

@@ -10,6 +10,7 @@ import {
 } from "@/components/core-access-context";
 import {
   PALETTES,
+  UNRELEASED_PALETTES,
   applyPalette,
   readPalette,
   subscribePalette,
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 // 帳號設定 › 主題配色. Every theme is shown to everyone; picking one other
 // than 焦糖 needs the NT$120 unlock (locked taps go to /upgrade).
-export function ThemePicker() {
+export function ThemePicker({ showUnreleased = false }: { showUnreleased?: boolean }) {
   const unlocked = useCoreUnlocked();
   const trialing = useCoreTrialing();
   const router = useRouter();
@@ -47,7 +48,7 @@ export function ThemePicker() {
         </p>
       )}
       <div className="grid grid-cols-3 gap-2.5">
-        {PALETTES.map((p) => {
+        {PALETTES.filter((p) => showUnreleased || !UNRELEASED_PALETTES.includes(p.key)).map((p) => {
           const active = selected === p.key;
           const locked = !unlocked && p.key !== "default";
           return (

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { userSettings } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
+import { isDevAdmin } from "@/lib/entitlements";
 import { listAccounts } from "@/lib/account";
 import { AccountSettings } from "@/components/account/account-settings";
 import { PageHeader } from "@/components/page-header";
@@ -23,6 +24,7 @@ export default async function AccountPage() {
         baseCurrency={settingsRows[0]?.baseCurrency ?? "TWD"}
         defaultAccountId={settingsRows[0]?.defaultAccountId ?? null}
         accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
+        showUnreleasedThemes={isDevAdmin(userId)}
       />
     </div>
   );

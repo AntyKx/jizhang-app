@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCoreTrialing, useCoreUnlocked } from "@/components/core-access-context";
-import { PALETTES } from "@/components/theme-palette";
+import { PALETTES, UNRELEASED_PALETTES } from "@/components/theme-palette";
 import { ThemedBear } from "@/components/themed-bear";
 import { BottomSheet, BottomSheetContent, BottomSheetTitle } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -99,7 +99,7 @@ export function ThemesAnnouncement() {
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2.5">
-          {PALETTES.map((p) => (
+          {PALETTES.filter((p) => !UNRELEASED_PALETTES.includes(p.key)).map((p) => (
             <div key={p.key} className="flex flex-col items-center gap-1">
               <span
                 className="flex aspect-square w-full items-center justify-center rounded-2xl p-2"

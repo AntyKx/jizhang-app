@@ -3,7 +3,7 @@
 // traces public/icons/bear-mark-v2.png (778×632, scaled ÷4); each theme adds
 // its own accessory on top.
 
-export type BearVariant = "default" | "matcha" | "ocean" | "sakura" | "lavender" | "night";
+export type BearVariant = "default" | "matcha" | "ocean" | "sakura" | "lavender" | "night" | "coffee" | "xmas";
 
 const FUR = "#D9B784";
 const EAR = "#B98A5C";
@@ -96,6 +96,29 @@ const ACCESSORIES: Record<BearVariant, { under?: string; over: string; face?: Pa
     ${sparkle(96, 10, 0.9, "#F2C14E")}${sparkle(130, 8, 0.55, "#F2C14E")}
     <text x="182" y="88" font-family="system-ui,sans-serif" font-weight="700" font-size="16" fill="#97A0C6">z</text>
     <text x="194" y="72" font-family="system-ui,sans-serif" font-weight="700" font-size="11" fill="#97A0C6">z</text>`,
+  },
+  // Barista cap with a bean badge, and a hot cup.
+  coffee: {
+    face: { blush: "#E79C78" },
+    over: `
+    <path d="M42 36C38 4 68 -12 97 -12C126 -12 156 4 152 36C128 24 66 24 42 36Z" fill="#4B3226"/>
+    <path d="M42 36C66 22 128 22 152 36L150 45C126 32 68 32 44 45Z" fill="#2E1D15"/>
+    <circle cx="97" cy="8" r="11" fill="#EAD7B7"/><ellipse cx="97" cy="8" rx="5" ry="7.5" fill="#6B4632" transform="rotate(25 97 8)"/>
+    <path d="M94 14Q100 8 99 2" stroke="#EAD7B7" stroke-width="1.6" fill="none"/>
+    <path d="M146 126L190 126L185 156Q184 161 178 161L158 161Q152 161 151 156Z" fill="#FFF7EA"/>
+    <path d="M188 132C206 130 204 150 186 149" fill="none" stroke="#FFF7EA" stroke-width="5"/>
+    <ellipse cx="168" cy="127" rx="22" ry="5" fill="#5A3A29"/>
+    <path d="M160 117Q155 110 161 104M174 117Q169 110 175 104" fill="none" stroke="#FFF7EA" stroke-width="3" stroke-linecap="round" opacity=".8"/>`,
+  },
+  // Santa hat with holly.
+  xmas: {
+    face: { blush: "#F0907E" },
+    over: `
+    <path d="M46 34C52 0 96 -24 138 -12C168 -4 186 16 190 42C174 26 160 22 146 32C120 20 72 22 46 34Z" fill="#C5303A"/>
+    <path d="M138 -12C168 -4 186 16 190 42C174 26 160 22 146 32C152 16 150 0 138 -12Z" fill="#98202B"/>
+    <path d="M40 38C66 20 128 20 154 36Q160 46 150 49C124 36 70 37 46 51Q35 48 40 38Z" fill="#FFFDF8"/>
+    <circle cx="190" cy="46" r="12" fill="#FFFDF8"/>
+    <path d="M60 24q-12-12-18-1q8 9 18 1q-2-14 8-14q6 9-8 14" fill="#2F7A52"/><circle cx="59" cy="25" r="4.5" fill="#F2C04A"/>`,
   },
 };
 

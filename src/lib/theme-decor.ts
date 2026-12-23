@@ -4,7 +4,7 @@
 // ThemePaletteApplier writes them to --theme-hero-deco / --theme-pattern
 // on <html>; globals.css only uses them under html[data-palette].
 
-type Motif = "paw" | "leaf" | "bubble" | "flower" | "sparkle" | "star";
+type Motif = "paw" | "leaf" | "bubble" | "flower" | "sparkle" | "star" | "snow" | "bean";
 
 const MOTIFS: Record<Motif, (c: string) => string> = {
   paw: (c) =>
@@ -16,6 +16,10 @@ const MOTIFS: Record<Motif, (c: string) => string> = {
     `<g fill="${c}">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-5" rx="3.6" ry="5.4" transform="rotate(${a})"/>`).join("")}<circle r="2.2" fill="white" fill-opacity=".8"/></g>`,
   sparkle: (c) => `<path d="M0 -9 Q1.2 -1.2 9 0 Q1.2 1.2 0 9 Q-1.2 1.2 -9 0 Q-1.2 -1.2 0 -9Z" fill="${c}"/>`,
   star: (c) => `<path d="M0 -8 Q1 -1 8 0 Q1 1 0 8 Q-1 1 -8 0 Q-1 -1 0 -8Z" fill="${c}"/>`,
+  snow: (c) =>
+    `<g stroke="${c}" stroke-width="1.5" stroke-linecap="round" fill="none">${[0, 60, 120].map((a) => `<path d="M0 -9V9M-3 -7L0 -4L3 -7M-3 7L0 4L3 7" transform="rotate(${a})"/>`).join("")}</g>`,
+  bean: (c) =>
+    `<g><ellipse rx="5.6" ry="8" fill="${c}"/><path d="M1 -7.5Q-3 0 1 7.5" stroke="#1d130d" stroke-opacity=".6" stroke-width="1.6" fill="none"/></g>`,
 };
 
 type Decor = { motif: Motif; a: string; b: string; pattern: string; extra?: "wave" | "moon" };
@@ -44,6 +48,14 @@ const DECOR: Record<string, { light: Decor; dark: Decor }> = {
   night: {
     light: { motif: "star", a: "#FFE7A3", b: "#ffffff", pattern: "#3A4680", extra: "moon" },
     dark: { motif: "star", a: "#FFE7A3", b: "#ffffff", pattern: "#3A4680", extra: "moon" },
+  },
+  coffee: {
+    light: { motif: "bean", a: "#A87B58", b: "#7E5A41", pattern: "#5A4232" },
+    dark: { motif: "bean", a: "#A87B58", b: "#7E5A41", pattern: "#5A4232" },
+  },
+  xmas: {
+    light: { motif: "snow", a: "#ffffff", b: "#FFE3DC", pattern: "#A9C4B2" },
+    dark: { motif: "snow", a: "#ffffff", b: "#FFE3DC", pattern: "#3D5A4B" },
   },
 };
 

@@ -22,7 +22,14 @@ export const PALETTES = [
   { key: "sakura", name: "櫻花", colors: ["oklch(0.98 0.012 355)", "oklch(0.6 0.14 350)", "#f5b8ca", "oklch(0.85 0.07 300)"] },
   { key: "lavender", name: "薰衣草", colors: ["oklch(0.98 0.01 295)", "oklch(0.58 0.15 290)", "#c9b6f0", "oklch(0.88 0.09 90)"] },
   { key: "night", name: "星空夜", colors: ["#121830", "#f2c14e", "#2d3a78", "#7fa2ff"] },
+  { key: "coffee", name: "黑咖啡", colors: ["#1d1511", "#e3bd8b", "#4d3527", "#83603f"] },
+  { key: "xmas", name: "聖誕", colors: ["#f8f7f1", "#24704b", "#a9323d", "#c9dfcc"] },
 ] as const;
+
+// Themes only the dev account is offered for now (ThemePicker's
+// `showUnreleased`). To open one to everyone, take it out of this list and
+// update the "6 款" copy (upgrade page) + src/lib/whats-new.ts.
+export const UNRELEASED_PALETTES: readonly string[] = ["coffee", "xmas"];
 
 export type PaletteKey = (typeof PALETTES)[number]["key"];
 
@@ -85,7 +92,7 @@ let lastBarsDark: boolean | null = null;
 function syncThemeColor() {
   const root = document.documentElement;
   const palette = root.dataset.palette;
-  const dark = root.classList.contains("dark") || palette === "night";
+  const dark = root.classList.contains("dark") || palette === "night" || palette === "coffee";
 
   if (palette) {
     root.style.setProperty("--theme-hero-deco", heroDecoUrl(palette, dark) ?? "none");
@@ -105,10 +112,12 @@ function syncThemeColor() {
     }
   }
 
-  if (Capacitor.isNativePlatform() && lastBarsDark !== dark) {
-    lastBarsDark = dark;
+  // 聖誕's home banner is dark wine in light mode too, right under the bar.
+  const barsDark = dark || (palette === "xmas" && window.location.pathname.startsWith("/record"));
+  if (Capacitor.isNativePlatform() && lastBarsDark !== barsDark) {
+    lastBarsDark = barsDark;
     // Dark = light icons. Older app builds without the plugin just reject.
-    SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+    SystemBars.setStyle({ style: barsDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
   }
 }
 

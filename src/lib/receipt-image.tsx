@@ -9,8 +9,8 @@ import { themedBearSvg, type BearVariant } from "@/lib/themed-bear";
 
 type Look = { bg: string; paper: string; ink: string; muted: string; accent: string; line: string };
 
-// Light tones of each app theme (src/components/theme-palette.tsx); 星空夜 is
-// the one dark receipt, like the theme itself.
+// Light tones of each app theme (src/components/theme-palette.tsx); 星空夜 and
+// 黑咖啡 are dark receipts, like the themes themselves.
 const LOOKS: Record<BearVariant, Look> = {
   default: { bg: "#EAD9C4", paper: "#FBF4EA", ink: "#3B2A20", muted: "#8C7666", accent: "#C9622F", line: "#E3D2BE" },
   matcha: { bg: "#D3E3BF", paper: "#F2F7EA", ink: "#2F3A24", muted: "#7A8A6A", accent: "#4F7F33", line: "#D6E3C5" },
@@ -18,6 +18,8 @@ const LOOKS: Record<BearVariant, Look> = {
   sakura: { bg: "#F6D3DE", paper: "#FDF2F5", ink: "#46262F", muted: "#957380", accent: "#B84B71", line: "#F0D3DC" },
   lavender: { bg: "#DDD2F4", paper: "#F5F1FC", ink: "#2F2648", muted: "#7F7598", accent: "#6A4FB5", line: "#E0D8F2" },
   night: { bg: "#0F1530", paper: "#1F2850", ink: "#EEF0FA", muted: "#A3ABD0", accent: "#F2C14E", line: "#34407A" },
+  coffee: { bg: "#1D1511", paper: "#33261E", ink: "#F5EADB", muted: "#BBA791", accent: "#E3BD8B", line: "#59463A" },
+  xmas: { bg: "#8A1E2D", paper: "#FBFAF4", ink: "#1F2F28", muted: "#64766B", accent: "#24704B", line: "#D8E1D2" },
 };
 
 export function isReceiptVariant(v: string | null): v is BearVariant {
