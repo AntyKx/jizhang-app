@@ -26,10 +26,10 @@ export const PALETTES = [
   { key: "xmas", name: "聖誕", colors: ["#f8f7f1", "#24704b", "#a9323d", "#c9dfcc"] },
 ] as const;
 
-// Themes only the dev account is offered for now (ThemePicker's
+// Keys of themes only the dev account is offered for now (ThemePicker's
 // `showUnreleased`). To open one to everyone, take it out of this list and
-// update the "6 款" copy (upgrade page) + src/lib/whats-new.ts.
-export const UNRELEASED_PALETTES: readonly string[] = ["coffee", "xmas"];
+// update the "8 款" copy (upgrade page) + src/lib/whats-new.ts.
+export const UNRELEASED_PALETTES: readonly string[] = [];
 
 export type PaletteKey = (typeof PALETTES)[number]["key"];
 

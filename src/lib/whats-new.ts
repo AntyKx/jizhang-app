@@ -13,6 +13,16 @@ export type NewsEntry = { id: string; date: string; title: string; items: NewsIt
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-23-themes-2",
+    date: "2026-12-23",
+    title: "新主題：聖誕、黑咖啡",
+    items: [
+      { title: "聖誕", detail: "酒紅配松綠，首頁飄著雪花，小熊戴上聖誕帽。", href: "/account#themes" },
+      { title: "黑咖啡", detail: "深棕配奶油色的深色主題，小熊變成咖啡師，還端著一杯熱咖啡。", href: "/account#themes" },
+      { title: "怎麼換", detail: "到「帳號設定」的主題配色挑選。解鎖或試用期間，8 款主題都能用。", href: "/account#themes" },
+    ],
+  },
+  {
     id: "2026-12-23-keyboard",
     date: "2026-12-23",
     title: "打字時畫面不再跑位",

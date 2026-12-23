@@ -31,7 +31,7 @@ const highlights = [
   { icon: Wallet, title: "帳戶分開記", body: "現金、銀行、信用卡各自算餘額，淨資產一眼看清" },
   { icon: TrendingUp, title: "看懂長期變化", body: "趨勢、儲蓄率、預算目標統計，每月還有小熊月報幫你分析" },
   { icon: Mic, title: "一句話記帳更夠用", body: "打字、用說的每月 120 次，拍收據每月 30 張" },
-  { icon: Palette, title: "6 款小熊主題", body: "整個 App 換配色，首頁小熊也跟著換裝" },
+  { icon: Palette, title: "8 款小熊主題", body: "整個 App 換配色，首頁小熊也跟著換裝" },
   { icon: Receipt, title: "收支收據", body: "每月、每年的收支整理成一張圖，存到相簿或分享" },
 ];
 
@@ -55,7 +55,7 @@ const comparisonRows: { label: string; free: string | boolean; unlocked: string 
   { label: "收據辨識", free: "每月 5 張", unlocked: "每月 30 張" },
   { label: "雲端備份還原", free: "近 7 天", unlocked: "近 30 天" },
   // Gate: useCoreUnlocked in components/theme-palette.tsx (client-only, per device).
-  { label: "主題配色（6 款小熊主題）", free: "預設焦糖", unlocked: true },
+  { label: "主題配色（8 款小熊主題）", free: "預設焦糖", unlocked: true },
 ];
 
 function ComparisonCell({ value }: { value: string | boolean }) {
