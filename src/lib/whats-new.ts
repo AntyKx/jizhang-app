@@ -13,6 +13,16 @@ export type NewsEntry = { id: string; date: string; title: string; items: NewsIt
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-23-keyboard",
+    date: "2026-12-23",
+    title: "打字時畫面不再跑位",
+    items: [
+      { title: "輸入視窗會避開鍵盤", detail: "記帳、編輯、轉帳時打字，視窗會自動移到鍵盤上方，正在填的欄位不會再被擋住。" },
+      { title: "打字時畫面更清爽", detail: "鍵盤打開時，底部選單和「+」按鈕會先收起來，打完字再出現。" },
+      { title: "謝謝回報問題的你", detail: "這次的修正來自使用者的回報。如果還是遇到跑位，請再告訴我們。" },
+    ],
+  },
+  {
     id: "2026-12-08-trips-2",
     date: "2026-12-08",
     title: "旅程更好用了",
