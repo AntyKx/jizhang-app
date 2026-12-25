@@ -56,6 +56,14 @@ export function findNewSplitNames(candidates: (string | null | undefined)[], kno
   return result;
 }
 
+// 均分 when every share is exactly the even one (or nobody's added yet),
+// otherwise the amounts were set by hand or read by the AI: 自訂金額.
+function inferSplitMethod(participants: SplitParticipantDraft[], totalAmount: string): "equal" | "custom" {
+  if (participants.length === 0) return "equal";
+  const share = ((Number(totalAmount) || 0) / (participants.length + 1)).toFixed(2);
+  return participants.every((p) => Number(p.amount) === Number(share)) ? "equal" : "custom";
+}
+
 // Shared by all four expense-entry paths (manual amount sheet, edit dialog,
 // AI text quick-add, receipt scan) so "分帳" looks and behaves identically
 // everywhere. Normally always represents "I paid the full amount, these
@@ -104,7 +112,20 @@ export function SplitExpenseField({
   onConfirmNewName?: (name: string) => void;
 }) {
   const unlocked = useCoreUnlocked();
-  const [method, setMethod] = useState<"equal" | "custom">("equal");
+  const [method, setMethod] = useState(() => inferSplitMethod(participants, totalAmount));
+  // The list as this component last saw or wrote it. A different one means
+  // the form loaded another split (opened a record, parsed a sentence), so
+  // the method has to follow it — staying on 均分 made the effect below
+  // overwrite saved custom amounts just by opening the form.
+  const [knownParticipants, setKnownParticipants] = useState(participants);
+  if (participants !== knownParticipants) {
+    setKnownParticipants(participants);
+    setMethod(inferSplitMethod(participants, totalAmount));
+  }
+  function changeParticipants(next: SplitParticipantDraft[]) {
+    setKnownParticipants(next);
+    onParticipantsChange(next);
+  }
   const [nameInput, setNameInput] = useState("");
 
   const total = Number(totalAmount) || 0;
@@ -126,16 +147,16 @@ export function SplitExpenseField({
     const trimmed = name.trim();
     if (!trimmed || participants.some((p) => p.name === trimmed)) return;
     const share = method === "equal" && total > 0 ? (total / (participants.length + 2)).toFixed(2) : "0";
-    onParticipantsChange([...participants, { name: trimmed, amount: share }]);
+    changeParticipants([...participants, { name: trimmed, amount: share }]);
     setNameInput("");
   }
 
   function removeParticipant(index: number) {
-    onParticipantsChange(participants.filter((_, i) => i !== index));
+    changeParticipants(participants.filter((_, i) => i !== index));
   }
 
   function updateAmount(index: number, amount: string) {
-    onParticipantsChange(participants.map((p, i) => (i === index ? { ...p, amount } : p)));
+    changeParticipants(participants.map((p, i) => (i === index ? { ...p, amount } : p)));
   }
 
   const splitTotal = participants.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);

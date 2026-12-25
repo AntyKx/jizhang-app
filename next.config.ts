@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BUILD_ID: buildStamp(),
   },
   experimental: {
+    // Restoring a backup file sends it through a server action; the default
+    // 1MB was reached at roughly 1,700 transactions. Vercel itself refuses
+    // requests over 4.5MB, so there's no point going higher (the file is
+    // gzipped first, see restore-backup-dialog.tsx).
+    serverActions: { bodySizeLimit: "4.5mb" },
     // Client-cache TTLs for already-visited routes. `dynamic` defaults to 0
     // (no caching at all), which meant switching back to a tab you were just
     // on refetched the whole page from the server — the main remaining

@@ -56,6 +56,9 @@ export async function buildBackup(userId: string) {
         excludeFromNetWorth: accounts.excludeFromNetWorth,
         statementDay: accounts.statementDay,
         sortOrder: accounts.sortOrder,
+        // The net-worth trend counts an account from this day on, and the
+        // default account is the oldest one.
+        createdAt: accounts.createdAt,
       })
       .from(accounts)
       .where(eq(accounts.userId, userId)),

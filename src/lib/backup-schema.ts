@@ -40,6 +40,7 @@ export const backupSchema = z.object({
       // restores — same rule for every field added from here on.
       statementDay: z.number().int().nullable().optional(),
       sortOrder: z.number().int(),
+      createdAt: z.string().datetime().optional(),
     }),
   ),
   recurringRules: z.array(

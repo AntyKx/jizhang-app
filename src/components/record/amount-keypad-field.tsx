@@ -127,14 +127,17 @@ export function AmountKeypadField({
   calculator?: boolean;
 }) {
   const [open, setOpen] = useState(autoOpen);
-  // A pending "left operand + operator" while the right operand is being
-  // typed. `value` (the caller's string) is always just the operand on
-  // screen; the sum is only written back through onChange once it's
-  // resolved — by "=", by the bottom button, or by the keypad closing.
+  // A sum in progress. `right` is the operand being typed; `result` is what
+  // was last handed to onChange. The caller's `value` is the running result
+  // the whole time, never a lone operand: a Dialog's own save button sits
+  // right next to an inline keypad, and tapping it on "1000 + 500" without
+  // "=" used to save 500.
   // Evaluated strictly left to right like a basic phone calculator
   // ("100 + 20 × 3" = 360): the screen only ever shows "left op right", so
   // what's being computed is always visible.
-  const [pendingOp, setPendingOp] = useState<{ left: number; op: Op } | null>(null);
+  const [pendingOp, setPendingOp] = useState<{ left: number; op: Op; right: string; result: string } | null>(null);
+  // The caller replaced the value (form reset, another record): drop the sum.
+  if (pendingOp && value !== pendingOp.result) setPendingOp(null);
   const displayRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // Height of the overlay panel, measured so room can be made for it.
@@ -200,13 +203,11 @@ export function AmountKeypadField({
 
   const negative = value.startsWith("-");
 
-  // The pending result, rounded to what this field can hold. With nothing
-  // typed after the operator yet (or a ÷ 0) the left side is kept as is.
-  function computePending(): number {
-    if (!pendingOp) return Number(value) || 0;
-    const { left, op } = pendingOp;
-    if (value === "" || value === "-") return left;
-    const right = Number(value) || 0;
+  // left op right, rounded to what this field can hold. With nothing typed
+  // after the operator yet (or a ÷ 0) the left side is kept as is.
+  function compute(left: number, op: Op, rightText: string): number {
+    if (rightText === "") return left;
+    const right = Number(rightText) || 0;
     let raw: number;
     if (op === "+") raw = left + right;
     else if (op === "-") raw = left - right;
@@ -216,23 +217,21 @@ export function AmountKeypadField({
     return Math.round(raw * factor) / factor;
   }
 
-  // The pending result as a value string. A result at or below zero clears
-  // the field rather than writing a negative amount no caller expects (a
-  // negative in the middle of a chain is fine — see press()).
-  function resolvePending(): string {
-    if (!pendingOp) return value;
-    const result = computePending();
-    return result > 0 ? String(result) : "";
+  // Shows "left op right" and hands the caller its result. A result at or
+  // below zero clears the caller's value rather than writing a negative
+  // amount no caller expects (a negative in the middle of a chain is fine:
+  // `left` keeps it).
+  function updatePending(left: number, op: Op, right: string) {
+    const computed = compute(left, op, right);
+    const result = computed > 0 ? String(computed) : "";
+    setPendingOp({ left, op, right, result });
+    onChange(result);
   }
 
-  // Writes any pending sum back before the keypad goes away, so a half
-  // typed "120 +" never leaves the caller holding only one operand.
-  function settle(): string {
-    if (!pendingOp) return value;
-    const result = resolvePending();
+  // The caller already has the result, so finishing a sum only means
+  // showing it instead of the expression.
+  function settle() {
     setPendingOp(null);
-    onChange(result);
-    return result;
   }
 
   function close() {
@@ -242,16 +241,18 @@ export function AmountKeypadField({
 
   function press(key: Key) {
     const sign = negative ? "-" : "";
-    const digits = negative ? value.slice(1) : value;
+    // The operand on screen, and where an edit to it goes.
+    const digits = pendingOp ? pendingOp.right : negative ? value.slice(1) : value;
+    const setDigits = (next: string) => {
+      if (pendingOp) updatePending(pendingOp.left, pendingOp.op, next);
+      else onChange(sign + next);
+    };
     if (isOp(key)) {
-      if (pendingOp && digits === "") {
-        // Operator tapped twice in a row: just switch it.
-        setPendingOp({ left: pendingOp.left, op: key });
-        return;
-      }
       if (!pendingOp && (digits === "" || Number(digits) === 0)) return;
-      setPendingOp({ left: computePending(), op: key });
-      onChange("");
+      // Chains onto the sum so far; with nothing typed after the last
+      // operator that's its left side, i.e. this just switches the operator.
+      const left = pendingOp ? compute(pendingOp.left, pendingOp.op, pendingOp.right) : Number(value) || 0;
+      updatePending(left, key, "");
       return;
     }
     if (key === "C") {
@@ -272,19 +273,19 @@ export function AmountKeypadField({
       }
       // Keep the sign once digits run out, so clearing a negative amount
       // doesn't silently flip it positive; the toggle removes it.
-      onChange(sign + digits.slice(0, -1));
+      setDigits(digits.slice(0, -1));
       return;
     }
     if (key === "00") {
       // Only ever extends a whole number already started: "00" on an empty
       // field or after a decimal point would just be noise.
       if (digits === "" || digits === "0" || digits.includes(".") || digits.length > 10) return;
-      onChange(sign + digits + "00");
+      setDigits(digits + "00");
       return;
     }
     if (key === ".") {
       if (digits.includes(".")) return;
-      onChange(sign + (digits === "" ? "0." : digits + "."));
+      setDigits(digits === "" ? "0." : digits + ".");
       return;
     }
     const decimalIndex = digits.indexOf(".");
@@ -292,10 +293,10 @@ export function AmountKeypadField({
     // numeric(14,2) tops out at 12 integer digits.
     if (decimalIndex === -1 && digits.length >= 12) return;
     if (digits === "0") {
-      onChange(sign + key);
+      setDigits(key);
       return;
     }
-    onChange(sign + digits + key);
+    setDigits(digits + key);
   }
 
   function toggleSign() {
@@ -334,8 +335,7 @@ export function AmountKeypadField({
     </div>
   );
   // With a sum still pending, the bottom button resolves it first (and
-  // says so) instead of confirming: onConfirm callers read their own state,
-  // which only has the final number after that onChange has been rendered.
+  // says so) instead of confirming, so the total is seen before it's used.
   const confirmButton = (
     <Button
       type="button"
@@ -355,7 +355,7 @@ export function AmountKeypadField({
 
   // "120 + 85" while a sum is pending, otherwise just the value.
   const expression = pendingOp
-    ? `${formatAmount(String(pendingOp.left))} ${pendingOp.op === "-" ? "−" : pendingOp.op}${value ? ` ${formatAmount(value)}` : ""}`
+    ? `${formatAmount(String(pendingOp.left))} ${pendingOp.op === "-" ? "−" : pendingOp.op}${pendingOp.right ? ` ${formatAmount(pendingOp.right)}` : ""}`
     : formatAmount(value);
 
   // A tap outside the keypad closes it. When that tap landed on another
@@ -365,8 +365,7 @@ export function AmountKeypadField({
   // space) only closes the keypad, as before, so a stray tap can't dismiss
   // the whole sheet with a half-entered record in it.
   function handleOutsideTap(e: React.MouseEvent<HTMLDivElement>) {
-    // flushSync: the control being passed the tap (say, the save button)
-    // must already see a just-resolved sum, not the render from before it.
+    // flushSync: the keypad is closed before the tap is passed on.
     flushSync(close);
     const overlay = e.currentTarget;
     overlay.style.pointerEvents = "none";

@@ -18,6 +18,17 @@ import { isFail } from "@/lib/action-result";
 
 const CONFIRM_PHRASE = "取代還原";
 
+// Just under the 4.5MB a request may carry (next.config.ts, Vercel).
+const MAX_UPLOAD_BYTES = 4.4 * 1024 * 1024;
+
+// Backups are repetitive JSON and shrink to a fraction of their size, which
+// keeps years of records under the request limit. Browsers without
+// CompressionStream send the file as it is.
+async function toUpload(file: File): Promise<Blob> {
+  if (typeof CompressionStream === "undefined") return file;
+  return new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+}
+
 export function RestoreBackupDialog() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -35,8 +46,20 @@ export function RestoreBackupDialog() {
   function handleRestore() {
     if (!file) return;
     startTransition(async () => {
-      const text = await file.text();
-      const result = await restoreBackup(text);
+      let result;
+      try {
+        const upload = await toUpload(file);
+        if (upload.size > MAX_UPLOAD_BYTES) {
+          toast.error("備份檔案太大，無法上傳還原，請改用雲端備份");
+          return;
+        }
+        const formData = new FormData();
+        formData.set("file", upload, "backup");
+        result = await restoreBackup(formData);
+      } catch {
+        toast.error("還原沒有完成，請確認網路後再試一次");
+        return;
+      }
       if (isFail(result)) {
         toast.error(result.error);
         return;

@@ -1,5 +1,6 @@
 "use server";
 
+import { gunzipSync } from "node:zlib";
 import { and, eq, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
@@ -22,6 +23,7 @@ import { requireUserId } from "@/lib/auth";
 import { EXPORT_KINDS, signExportToken, type ExportKind } from "@/lib/export-link";
 import { hasCoreAccess } from "@/lib/entitlements";
 import { backupSchema, type Backup } from "@/lib/backup-schema";
+import { accountCreatedDates, inChunks } from "@/lib/backup-restore";
 import {
   deleteAllSnapshots,
   FREE_RETENTION_DAYS,
@@ -101,6 +103,12 @@ export async function deleteAccountData() {
 // if they did it would be ignored, so an uploaded backup can never write
 // into another account's data.
 async function applyBackup(userId: string, parsed: Backup) {
+  const currentAccounts = await db
+    .select({ id: accounts.id, createdAt: accounts.createdAt })
+    .from(accounts)
+    .where(eq(accounts.userId, userId));
+  const createdDates = accountCreatedDates(parsed, new Map(currentAccounts.map((a) => [a.id, a.createdAt])));
+
   // Wipe and reload in ONE batch, so a restore is all-or-nothing. Splitting
   // them (an atomic wipe followed by sequential inserts) meant a failure
   // partway through the insert phase left the account holding a half-loaded
@@ -138,7 +146,9 @@ async function applyBackup(userId: string, parsed: Backup) {
     );
   }
   if (parsed.accounts.length > 0) {
-    ops.push(db.insert(accounts).values(parsed.accounts.map((a) => ({ ...a, userId }))));
+    ops.push(
+      db.insert(accounts).values(parsed.accounts.map((a) => ({ ...a, userId, createdAt: createdDates.get(a.id) }))),
+    );
   }
   if (parsed.recurringRules.length > 0) {
     ops.push(db.insert(recurringRules).values(parsed.recurringRules.map((r) => ({ ...r, userId }))));
@@ -149,24 +159,21 @@ async function applyBackup(userId: string, parsed: Backup) {
     // to break ties on. Rows keep their own createdAt when the backup has
     // one; older backups get distinct, file-ordered timestamps instead.
     const restoredAt = Date.now();
-    ops.push(
-      db.insert(transactions).values(
-        parsed.transactions.map((t, i) => {
-          // linkedSharedExpenseId points at a shared_expenses row that isn't
-          // inserted yet (the two tables reference each other) — it's set
-          // by the updates after that insert, below.
-          return {
-            ...t,
-            linkedSharedExpenseId: undefined,
-            // A trip missing from the backup would fail the FK and abort
-            // the restore; the row just comes back untagged instead.
-            tripId: t.tripId && restoredTripIds.has(t.tripId) ? t.tripId : null,
-            userId,
-            createdAt: t.createdAt ? new Date(t.createdAt) : new Date(restoredAt + i),
-          };
-        }),
-      ),
-    );
+    const rows = parsed.transactions.map((t, i) => {
+      // linkedSharedExpenseId points at a shared_expenses row that isn't
+      // inserted yet (the two tables reference each other) — it's set
+      // by the updates after that insert, below.
+      return {
+        ...t,
+        linkedSharedExpenseId: undefined,
+        // A trip missing from the backup would fail the FK and abort
+        // the restore; the row just comes back untagged instead.
+        tripId: t.tripId && restoredTripIds.has(t.tripId) ? t.tripId : null,
+        userId,
+        createdAt: t.createdAt ? new Date(t.createdAt) : new Date(restoredAt + i),
+      };
+    });
+    for (const chunk of inChunks(rows)) ops.push(db.insert(transactions).values(chunk));
   }
   if (parsed.budgets.length > 0) {
     ops.push(db.insert(budgets).values(parsed.budgets.map((b) => ({ ...b, userId }))));
@@ -175,7 +182,9 @@ async function applyBackup(userId: string, parsed: Backup) {
     ops.push(db.insert(savingsGoals).values(parsed.savingsGoals.map((g) => ({ ...g, userId }))));
   }
   if (parsed.sharedExpenses.length > 0) {
-    ops.push(db.insert(sharedExpenses).values(parsed.sharedExpenses.map((s) => ({ ...s, userId }))));
+    for (const chunk of inChunks(parsed.sharedExpenses)) {
+      ops.push(db.insert(sharedExpenses).values(chunk.map((s) => ({ ...s, userId }))));
+    }
   }
   // Re-link settlement transactions to the split event they reimbursed, now
   // that both sides exist. Grouped per event so it's one update per event,
@@ -236,12 +245,19 @@ async function applyBackup(userId: string, parsed: Backup) {
 // recovering your own data was never what the core unlock is for (see the
 // same reasoning on /api/export/backup); what it buys is how far back the
 // cloud snapshots below reach.
-export async function restoreBackup(backupJson: string) {
+// `file` in the form is the backup JSON, gzipped when the browser can.
+export async function restoreBackup(formData: FormData) {
   const userId = await requireUserId();
 
   let parsed;
   try {
-    parsed = backupSchema.parse(JSON.parse(backupJson));
+    const file = formData.get("file");
+    if (!(file instanceof Blob)) throw new Error("missing file");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
+    // Capped so a tiny crafted file can't unpack into gigabytes.
+    const json = (gzipped ? gunzipSync(bytes, { maxOutputLength: 64 * 1024 * 1024 }) : bytes).toString("utf8");
+    parsed = backupSchema.parse(JSON.parse(json));
   } catch {
     return fail("備份檔案格式錯誤，無法還原");
   }
