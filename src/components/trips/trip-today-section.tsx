@@ -1,11 +1,8 @@
 import Link from "next/link";
-import { and, eq, inArray } from "drizzle-orm";
 import { ChevronRight, Plane } from "lucide-react";
-import { db } from "@/db";
-import { transactions } from "@/db/schema";
 import { isDevAdmin } from "@/lib/entitlements";
 import { todayInTaipeiString } from "@/lib/date";
-import { getTrip, listTripsLite, tripCovering, tripDays, tripTint, TRIPS_FOR_EVERYONE } from "@/lib/trips";
+import { getTrip, getTripTransactions, listTripsLite, tripCovering, tripDays, tripTint, TRIPS_FOR_EVERYONE } from "@/lib/trips";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 
@@ -21,33 +18,19 @@ export async function TripTodaySection({ userId }: { userId: string }) {
   if (!trip) return null;
 
   const [rows, full] = await Promise.all([
-    db
-    .select({
-      type: transactions.type,
-      amount: transactions.amount,
-      exchangeRate: transactions.exchangeRate,
-      occurredAt: transactions.occurredAt,
-    })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        eq(transactions.tripId, trip.id),
-        inArray(transactions.type, ["expense", "income"]),
-      ),
-    ),
+    getTripTransactions(userId, trip.id),
     getTrip(userId, trip.id),
   ]);
-  // 旅途中 = dated inside the trip; the budget covers the whole trip,
+  // 旅途中 = dated inside the trip (a repayment, on its expense's day); the budget covers the whole trip,
   // 出發前 bookings included.
   let during = 0;
   let wholeTrip = 0;
   let todaySpent = 0;
   for (const r of rows) {
-    const v = (r.type === "expense" ? 1 : -1) * Number(r.amount) * Number(r.exchangeRate);
+    const v = r.type === "expense" ? r.amount : -r.amount;
     wholeTrip += v;
-    if (r.occurredAt >= trip.startDate && r.occurredAt <= trip.endDate) during += v;
-    if (r.occurredAt === today) todaySpent += v;
+    if (r.costDate >= trip.startDate && r.costDate <= trip.endDate) during += v;
+    if (r.costDate === today) todaySpent += v;
   }
   const budget = full?.budget ? Number(full.budget) : null;
   const total = tripDays(trip);

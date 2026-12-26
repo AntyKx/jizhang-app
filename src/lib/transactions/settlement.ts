@@ -33,6 +33,8 @@ export async function bookSettlementExpense(
     // Falls back to this transaction's account when no accountId is given.
     linkedTransactionId?: string | null;
     linkedSharedExpenseId?: string;
+    // The split expense's own trip, so a repayment comes off what it cost.
+    tripId: string | null;
     // YYYY-MM-DD the settlement lands on in the ledger (user-picked in the
     // 結清 sheet). Defaults to today (Asia/Taipei).
     occurredAt?: string;
@@ -78,6 +80,7 @@ export async function bookSettlementExpense(
       note: input.note,
       occurredAt,
       linkedSharedExpenseId: input.linkedSharedExpenseId,
+      tripId: input.tripId,
     }),
     db
       .update(accounts)

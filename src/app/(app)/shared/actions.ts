@@ -2,15 +2,17 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { sharedExpenses, type SplitParticipant } from "@/db/schema";
+import { sharedExpenses, transactions, type SplitParticipant } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
 import { requireCoreAccess } from "@/lib/entitlements";
 import { getDefaultAccountId } from "@/lib/account";
 import { bookSettlementExpense } from "@/lib/transactions/settlement";
 import { deleteTransactionUnchecked } from "@/lib/transactions/delete-row";
 import { fail, isFail } from "@/lib/action-result";
+import { listTripsLite, tripCovering } from "@/lib/trips";
+import { tripPhase } from "@/lib/trip-splits";
 
 function revalidateSharedPaths() {
   revalidatePath("/shared");
@@ -27,6 +29,34 @@ function participantsUnchanged(participants: SplitParticipant[]) {
 
 const CONCURRENT_UPDATE_MESSAGE = "這筆分帳剛剛已被更新，請重新整理後再試";
 
+// The trip each split belongs to, plus which part of it (出發前／旅途中／回程後):
+// its expense's own trip, or — a friend paid, so there's no expense of mine —
+// the one covering its date.
+async function splitTrips(userId: string, rows: (typeof sharedExpenses.$inferSelect)[]) {
+  const linkedIds = rows.flatMap((r) => (r.linkedTransactionId ? [r.linkedTransactionId] : []));
+  const [tripList, expenses] = await Promise.all([
+    listTripsLite(userId),
+    linkedIds.length > 0
+      ? db
+          .select({ id: transactions.id, tripId: transactions.tripId, occurredAt: transactions.occurredAt })
+          .from(transactions)
+          .where(and(eq(transactions.userId, userId), inArray(transactions.id, linkedIds)))
+      : [],
+  ]);
+  return new Map(
+    rows.map((r) => {
+      const expense = expenses.find((e) => e.id === r.linkedTransactionId);
+      const trip = expense
+        ? (tripList.find((t) => t.id === expense.tripId) ?? null)
+        : tripCovering(tripList, r.occurredAt);
+      return [
+        r.id,
+        { tripId: trip?.id ?? null, phase: trip ? tripPhase(trip, expense?.occurredAt ?? r.occurredAt) : null },
+      ] as const;
+    }),
+  );
+}
+
 // Settling records the money that actually changed hands as a real personal
 // transaction, in the split event's own category (see
 // lib/transactions/settlement.ts): "I owe them" → an expense (my real
@@ -42,6 +72,7 @@ async function createSettlementTransaction(
     label: string;
     linkedTransactionId: string | null;
     sharedExpenseId: string;
+    tripId: string | null;
     // User-chosen override from the 結清 button's account picker — lets them
     // represent which account actually paid/received the money instead of
     // always falling back to the linked transaction's account or the
@@ -59,6 +90,7 @@ async function createSettlementTransaction(
     accountId: input.accountId,
     linkedTransactionId: input.linkedTransactionId,
     linkedSharedExpenseId: input.sharedExpenseId,
+    tripId: input.tripId,
   });
 }
 
@@ -185,6 +217,7 @@ export async function settleParticipant(
     label: `${row.name}（${participant.name}）`,
     linkedTransactionId: row.linkedTransactionId,
     sharedExpenseId: row.id,
+    tripId: (await splitTrips(userId, [row])).get(row.id)?.tripId ?? null,
     accountId,
     occurredAt,
   });
@@ -292,39 +325,55 @@ export async function settleAllForName(
   );
   if (targets.length === 0) return;
 
-  // One settlement transaction per category, not one uncategorized lump:
+  // One settlement transaction per category (and per trip, below), not one
+  // uncategorized lump:
   // within a category, what I owed them is my spend and what they owed me
   // is a refund of my spend, so they net (signed expense, see
   // createSettlementTransaction). The account still moves by exactly the
   // overall net — it's just split across the categories it belongs to, so
   // e.g. a movie I owed them for still shows up as 娛樂 spending instead of
-  // vanishing into a netted "income".
+  // vanishing into a netted "income". Trips are kept apart the same way, so a
+  // trip only gets back what was spent on it, in the part it was spent.
   const resolvedAccountId = accountId ?? (await getDefaultAccountId(userId));
-  const byCategory = new Map<string, { categoryId: string | null; expenseAmount: number; count: number }>();
+  const tripOf = await splitTrips(userId, targets.map((t) => t.row));
+  const keyFor = (row: (typeof targets)[number]["row"]) => {
+    const trip = tripOf.get(row.id);
+    return [row.categoryId, trip?.tripId, trip?.phase].map((v) => v ?? "none").join("|");
+  };
+  const byKey = new Map<
+    string,
+    { categoryId: string | null; tripId: string | null; expenseAmount: number; count: number }
+  >();
   for (const t of targets) {
-    const key = t.row.categoryId ?? "none";
-    const entry = byCategory.get(key) ?? { categoryId: t.row.categoryId, expenseAmount: 0, count: 0 };
+    const key = keyFor(t.row);
+    const entry = byKey.get(key) ?? {
+      categoryId: t.row.categoryId,
+      tripId: tripOf.get(t.row.id)?.tripId ?? null,
+      expenseAmount: 0,
+      count: 0,
+    };
     entry.expenseAmount += t.p.iOwe ? Number(t.p.amount) : -Number(t.p.amount);
     entry.count++;
-    byCategory.set(key, entry);
+    byKey.set(key, entry);
   }
-  const txIdByCategory = new Map<string, string>();
-  for (const [key, entry] of byCategory) {
+  const txIdByKey = new Map<string, string>();
+  for (const [key, entry] of byKey) {
     if (Math.abs(entry.expenseAmount) < 0.005) continue;
     const settlement = await bookSettlementExpense(userId, {
       expenseAmount: entry.expenseAmount,
       categoryId: entry.categoryId,
+      tripId: entry.tripId,
       note: `分帳一鍵結清（${name}，共 ${entry.count} 筆）`,
       accountId: resolvedAccountId,
       occurredAt,
     });
     if (isFail(settlement)) {
-      for (const id of txIdByCategory.values()) await deleteTransactionUnchecked(userId, id);
+      for (const id of txIdByKey.values()) await deleteTransactionUnchecked(userId, id);
       return settlement;
     }
-    txIdByCategory.set(key, settlement.id);
+    txIdByKey.set(key, settlement.id);
   }
-  const txIdFor = (row: (typeof targets)[number]["row"]) => txIdByCategory.get(row.categoryId ?? "none") ?? null;
+  const txIdFor = (row: (typeof targets)[number]["row"]) => txIdByKey.get(keyFor(row)) ?? null;
 
   const settlementBatchId = crypto.randomUUID();
   const settledAt = new Date().toISOString();
@@ -386,7 +435,7 @@ export async function settleAllForName(
       const [firstRevert, ...restReverts] = reverts;
       await db.batch([firstRevert, ...restReverts]);
     }
-    for (const id of txIdByCategory.values()) await deleteTransactionUnchecked(userId, id);
+    for (const id of txIdByKey.values()) await deleteTransactionUnchecked(userId, id);
     revalidateSharedPaths();
     return fail(CONCURRENT_UPDATE_MESSAGE);
   }
@@ -421,7 +470,7 @@ export async function unsettleParticipant(sharedExpenseId: string, participantIn
     ? await db.select().from(sharedExpenses).where(eq(sharedExpenses.userId, userId))
     : [row];
 
-  // A batch books one settlement transaction per category (see
+  // A batch books one settlement transaction per category and trip (see
   // settleAllForName), so its participants can point at several — remove
   // every one of them, not just the tapped participant's.
   const txIds = new Set<string>();

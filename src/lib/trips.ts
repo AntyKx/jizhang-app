@@ -1,13 +1,14 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, categories, transactions, trips } from "@/db/schema";
+import { accounts, categories, sharedExpenses, transactions, trips } from "@/db/schema";
 
 // 旅程 — a label on transactions (see schema.ts). Tagged spending still
 // counts everywhere else; this only adds a per-trip view.
 
 export { FREE_TRIP_LIMIT, TRIP_COLORS, TRIPS_FOR_EVERYONE, tripCovering, tripDays, tripTint } from "@/lib/trip-utils";
 export type { TripColor, TripLite } from "@/lib/trip-utils";
-import type { TripLite } from "@/lib/trip-utils";
+import { tripCovering, type TripLite } from "@/lib/trip-utils";
+import { costDate, settlementOrigins, type SplitEvent } from "@/lib/trip-splits";
 
 export async function listTripsLite(userId: string): Promise<TripLite[]> {
   return db
@@ -75,6 +76,10 @@ export type TripTx = {
   type: "income" | "expense";
   amount: number; // in TWD, signed as stored (a refund is a negative expense)
   occurredAt: string;
+  // The day it counts on: the split expense's day for a 分帳 repayment (see
+  // lib/trip-splits.ts), otherwise occurredAt.
+  costDate: string;
+  isRepayment: boolean;
   merchant: string | null;
   note: string | null;
   categoryName: string | null;
@@ -83,7 +88,48 @@ export type TripTx = {
   accountName: string;
 };
 
-export async function getTripTransactions(userId: string, tripId: string): Promise<TripTx[]> {
+// Every split of this user's with the trip its expense belongs to. A split a
+// friend paid for has no transaction of mine, so it goes by its date.
+export async function listSplitEvents(userId: string): Promise<SplitEvent[]> {
+  const [rows, tripList] = await Promise.all([
+    db
+      .select({
+        expenseId: transactions.id,
+        expenseDate: transactions.occurredAt,
+        expenseTripId: transactions.tripId,
+        exchangeRate: transactions.exchangeRate,
+        occurredAt: sharedExpenses.occurredAt,
+        participants: sharedExpenses.participants,
+      })
+      .from(sharedExpenses)
+      .leftJoin(transactions, eq(transactions.id, sharedExpenses.linkedTransactionId))
+      .where(eq(sharedExpenses.userId, userId)),
+    listTripsLite(userId),
+  ]);
+  return rows.map((r) => ({
+    expenseId: r.expenseId,
+    date: r.expenseDate ?? r.occurredAt,
+    tripId: r.expenseId ? r.expenseTripId : (tripCovering(tripList, r.occurredAt)?.id ?? null),
+    rate: r.exchangeRate === null ? 1 : Number(r.exchangeRate),
+    participants: r.participants,
+  }));
+}
+
+// Repayments of this trip's splits that aren't filed under any trip — settled
+// before repayments followed their expense.
+export async function countUnfiledRepayments(userId: string, tripId: string, events: SplitEvent[]): Promise<number> {
+  const ids = [...settlementOrigins(events)].filter(([, from]) => from.every((e) => e.tripId === tripId)).map(([id]) => id);
+  if (ids.length === 0) return 0;
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), isNull(transactions.tripId)));
+  return row?.n ?? 0;
+}
+
+// Oldest first, by the day each one counts on.
+export async function getTripTransactions(userId: string, tripId: string, events?: SplitEvent[]): Promise<TripTx[]> {
+  const origins = settlementOrigins(events ?? (await listSplitEvents(userId)));
   const rows = await db
     .select({
       id: transactions.id,
@@ -109,9 +155,13 @@ export async function getTripTransactions(userId: string, tripId: string): Promi
       ),
     )
     .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt));
-  return rows.map((r) => ({
-    ...r,
-    type: r.type as "income" | "expense",
-    amount: Number(r.amount) * Number(r.exchangeRate),
-  }));
+  return rows
+    .map((r) => ({
+      ...r,
+      type: r.type as "income" | "expense",
+      amount: Number(r.amount) * Number(r.exchangeRate),
+      costDate: costDate(r.occurredAt, origins.get(r.id), tripId),
+      isRepayment: origins.has(r.id),
+    }))
+    .sort((a, b) => (a.costDate < b.costDate ? -1 : a.costDate > b.costDate ? 1 : 0));
 }

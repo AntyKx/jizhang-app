@@ -11,16 +11,14 @@ import { CategoryIconBadge } from "@/components/category-icon";
 import { getCategoryColor } from "@/components/stats/chart-colors";
 import { TripTag } from "@/components/trips/trip-field";
 import { isFail } from "@/lib/action-result";
+import { initialPicks, togglePick, type PickRow } from "@/lib/trip-splits";
 import { cn } from "@/lib/utils";
 
-type Row = {
-  id: string;
+type Row = PickRow & {
   type: "income" | "expense";
   amount: number;
-  occurredAt: string;
   merchant: string | null;
   note: string | null;
-  tripId: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
@@ -30,8 +28,8 @@ type Row = {
 const money = (n: number) => `NT$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
 
 // Tick the records that belong to this trip. Already in it: ticked. Not in
-// any trip and dated inside the trip: ticked for you. Everything else
-// (earlier bookings, records in another trip) is left for the user.
+// any trip and dated inside the trip: ticked for you. 分帳 repayments go with
+// the expense they pay back (lib/trip-splits.ts). Everything else (earlier bookings, records in another trip) is left for the user.
 export function TripAddExisting({
   trip,
   rows,
@@ -43,27 +41,14 @@ export function TripAddExisting({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [picked, setPicked] = useState(
-    () =>
-      new Set(
-        rows
-          .filter((r) => r.tripId === trip.id || (!r.tripId && r.occurredAt >= trip.startDate && r.occurredAt <= trip.endDate))
-          .map((r) => r.id),
-      ),
-  );
+  const [picked, setPicked] = useState(() => initialPicks(rows, trip));
   const [onlyTrip, setOnlyTrip] = useState(false);
   const shown = useMemo(
     () => (onlyTrip ? rows.filter((r) => r.occurredAt >= trip.startDate && r.occurredAt <= trip.endDate) : rows),
     [onlyTrip, rows, trip.startDate, trip.endDate],
   );
 
-  const toggle = (id: string) =>
-    setPicked((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: string) => setPicked((s) => togglePick(rows, s, id));
 
   function save() {
     startTransition(async () => {
@@ -91,7 +76,7 @@ export function TripAddExisting({
   return (
     <div className="flex flex-col gap-3 pb-20">
       <p className="text-sm text-pretty text-muted-foreground">
-        旅行日期內的交易已經先幫你勾好；出發前買的票、訂的房，自己勾進來就會算在「出發前」。
+        旅行日期內的交易已經先幫你勾好；出發前買的票、訂的房，自己勾進來就會算在「出發前」。分帳的還款會跟著原本那筆一起勾。
       </p>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">

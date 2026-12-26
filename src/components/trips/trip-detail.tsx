@@ -10,10 +10,11 @@ import { CategoryIconBadge } from "@/components/category-icon";
 import { getCategoryColor } from "@/components/stats/chart-colors";
 import { TripFormSheet, type TripFormValues } from "@/components/trips/trip-form-sheet";
 import { tripDays, tripTint } from "@/lib/trip-utils";
+import { tripPhase, type TripPhase } from "@/lib/trip-splits";
 import type { TripTx } from "@/lib/trips";
 import { cn } from "@/lib/utils";
 
-type Phase = "all" | "before" | "during" | "after";
+type Phase = "all" | TripPhase;
 
 const money = (n: number) => `NT$${Math.round(n).toLocaleString("en-US")}`;
 
@@ -24,10 +25,16 @@ const spend = (t: TripTx) => (t.type === "expense" ? t.amount : -t.amount);
 export function TripDetail({
   trip,
   transactions,
+  owed,
+  unfiledRepayments,
   today,
 }: {
   trip: TripFormValues & { id: string };
   transactions: TripTx[];
+  // Friends' unsettled shares of this trip's splits, in TWD.
+  owed: number;
+  // Repayments for this trip's splits that aren't in it yet.
+  unfiledRepayments: number;
   today: string;
 }) {
   const [phase, setPhase] = useState<Phase>("all");
@@ -35,10 +42,10 @@ export function TripDetail({
   const days = tripDays(trip);
 
   // 回程後 = late card charges and the like, dated after the trip; counted
-  // apart so 旅途中 matches the home card (dates inside the trip only).
-  const phaseOf = (t: TripTx): "before" | "during" | "after" =>
-    t.occurredAt < trip.startDate ? "before" : t.occurredAt > trip.endDate ? "after" : "during";
-  const sumPhase = (p: "before" | "during" | "after") =>
+  // apart so 旅途中 matches the home card. A friend's repayment counts on the
+  // day of the expense it pays back, however late it came.
+  const phaseOf = (t: TripTx) => tripPhase(trip, t.costDate);
+  const sumPhase = (p: TripPhase) =>
     transactions.filter((t) => phaseOf(t) === p).reduce((s, t) => s + spend(t), 0);
   const before = sumPhase("before");
   const during = sumPhase("during");
@@ -70,8 +77,8 @@ export function TripDetail({
   const groups: { date: string; items: TripTx[] }[] = [];
   for (const t of shown) {
     const last = groups[groups.length - 1];
-    if (last && last.date === t.occurredAt) last.items.push(t);
-    else groups.push({ date: t.occurredAt, items: [t] });
+    if (last && last.date === t.costDate) last.items.push(t);
+    else groups.push({ date: t.costDate, items: [t] });
   }
 
   const dayLabel = (date: string) => {
@@ -126,6 +133,29 @@ export function TripDetail({
           </div>
         </div>
       </div>
+
+      {(owed >= 0.5 || unfiledRepayments > 0) && (
+        <div className="flex flex-col divide-y rounded-2xl border bg-card px-4 text-sm">
+          {owed >= 0.5 && (
+            <Link href="/shared" className="flex items-center justify-between gap-3 py-3">
+              <span className="flex flex-col">
+                <span className="font-medium">朋友還沒還</span>
+                <span className="text-xs text-muted-foreground">結清後會從這趟的花費扣掉</span>
+              </span>
+              <span className="font-semibold tabular-nums">{money(owed)}</span>
+            </Link>
+          )}
+          {unfiledRepayments > 0 && (
+            <Link href={`/trips/${trip.id}/add`} className="flex items-center justify-between gap-3 py-3">
+              <span className="flex flex-col">
+                <span className="font-medium">有 {unfiledRepayments} 筆分帳結算還沒算進來</span>
+                <span className="text-xs text-muted-foreground">已經幫你勾好，按儲存就會算進這趟</span>
+              </span>
+              <span className="shrink-0 font-medium text-primary">加入</span>
+            </Link>
+          )}
+        </div>
+      )}
 
       {trip.budget !== null && trip.budget > 0 && <TripBudgetBar budget={trip.budget} spent={before + during + after} />}
 
@@ -192,7 +222,7 @@ export function TripDetail({
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div className="h-full rounded-full" style={{ width: `${(c.amount / catTotal) * 100}%`, background: c.color }} />
                   </div>
-                  {c.refund > 0 && <span className="text-xs text-income">已扣掉退款 {money(c.refund)}</span>}
+                  {c.refund > 0 && <span className="text-xs text-income">已扣掉退款、朋友還的錢 {money(c.refund)}</span>}
                 </div>
               ))}
               {shownIncome > 0 && (
@@ -225,7 +255,7 @@ export function TripDetail({
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm font-medium">{t.merchant || t.note || t.categoryName || "（無備註）"}</span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {[t.categoryName, t.accountName].filter(Boolean).join(" · ")}
+                          {[t.categoryName, t.accountName, t.isRepayment && `${format(parseISO(t.occurredAt), "M/d")} 結清`].filter(Boolean).join(" · ")}
                         </span>
                       </div>
                       <div className="flex flex-col items-end">
@@ -233,7 +263,7 @@ export function TripDetail({
                           {inflow ? "+" : "−"}
                           {money(Math.abs(t.amount))}
                         </span>
-                        {refund && <span className="text-[10px] font-medium text-income">退款</span>}
+                        {refund && <span className="text-[10px] font-medium text-income">{t.isRepayment ? "朋友還的" : "退款"}</span>}
                         {t.type === "income" && <span className="text-[10px] text-muted-foreground">從這趟扣掉</span>}
                       </div>
                     </div>

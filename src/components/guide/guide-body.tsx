@@ -125,9 +125,10 @@ export function GuideBody({ showTrips = false }: { showTrips?: boolean } = {}) {
         <GuideSection id="trips" icon={<Plane {...iconProps} />} title="旅程" summary="一趟旅行花多少" href="/trips">
           <ul>
             <li>建立旅程（名稱、出發和回程日期），旅行期間記的帳會自動加進去，記帳時也能改選或「不加入」。</li>
-            <li>出發前買的票、訂的房：記帳時選這趟旅程，會算在「出發前」。</li>
+            <li>出發前買的票、訂的房：記帳時點「加入旅程」選這趟，會算在「出發前」。</li>
             <li>以前記好的帳，到旅程裡按「加入以前的交易」勾一勾就好。</li>
-            <li>住宿退款、朋友還錢記成收入並加入旅程，會從這趟的花費扣掉。</li>
+            <li>用分帳記的，朋友還錢按「結清」就會自動從這趟的花費扣掉。</li>
+            <li>住宿退款記成收入並加入旅程，也會從這趟扣掉。</li>
           </ul>
           <p className="text-muted-foreground">旅程的花費一樣算在每月支出和預算裡。免費版可以建立 1 個旅程，解鎖後不限數量。</p>
         </GuideSection>

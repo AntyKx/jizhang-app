@@ -13,6 +13,16 @@ export type NewsEntry = { id: string; date: string; title: string; items: NewsIt
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-26-trips",
+    date: "2026-12-26",
+    title: "朋友還的錢，會從旅程扣掉",
+    items: [
+      { title: "結清後自動扣掉", detail: "旅途中的分帳按「結清」後，朋友還的錢會自動從這趟的花費扣掉，還沒還的也看得到。", href: "/trips" },
+      { title: "以前結清的也能補", detail: "打開那趟旅程，如果有還沒算進來的分帳結算，點「加入」再按儲存就好。", href: "/trips" },
+      { title: "記帳時的旅程選單變精簡", detail: "不在旅行期間時只留一行「加入旅程」，點開才會列出旅程。" },
+    ],
+  },
+  {
     id: "2026-12-23-themes-2",
     date: "2026-12-23",
     title: "新主題：聖誕、黑咖啡",

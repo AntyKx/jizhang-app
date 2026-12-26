@@ -40,3 +40,20 @@ export function tripCovering<T extends TripLite>(list: T[], date: string): T | n
   return best;
 }
 
+// How many ended trips the record form offers before 更早的旅程.
+const RECENT_TRIPS = 3;
+
+// The record form's trip choices for a record dated `date`. current = on that
+// day, or already picked (always visible); the rest only once it's opened.
+export function tripPickList<T extends TripLite>(list: T[], date: string, pickedId: string | null) {
+  const isCurrent = (t: T) => t.id === pickedId || (t.startDate <= date && date <= t.endDate);
+  const byStart = (a: T, b: T) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0);
+  const rest = list.filter((t) => !isCurrent(t));
+  const ended = rest.filter((t) => t.endDate < date).sort((a, b) => (a.endDate > b.endDate ? -1 : a.endDate < b.endDate ? 1 : 0));
+  return {
+    current: list.filter(isCurrent).sort(byStart),
+    upcoming: rest.filter((t) => t.startDate > date).sort(byStart),
+    recent: ended.slice(0, RECENT_TRIPS),
+    older: ended.slice(RECENT_TRIPS),
+  };
+}

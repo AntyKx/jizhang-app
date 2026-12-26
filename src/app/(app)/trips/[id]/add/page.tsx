@@ -1,11 +1,12 @@
 import { notFound, redirect } from "next/navigation";
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { addDays, format, parseISO, subDays } from "date-fns";
 import { db } from "@/db";
 import { accounts, categories, transactions } from "@/db/schema";
 import { requireUserId } from "@/lib/auth";
 import { isDevAdmin } from "@/lib/entitlements";
-import { getTrip, TRIPS_FOR_EVERYONE } from "@/lib/trips";
+import { getTrip, listSplitEvents, TRIPS_FOR_EVERYONE } from "@/lib/trips";
+import { settlementOrigins } from "@/lib/trip-splits";
 import { PageHeader } from "@/components/page-header";
 import { TripAddExisting } from "@/components/trips/trip-add-existing";
 
@@ -24,6 +25,11 @@ export default async function TripAddPage({ params }: { params: Promise<{ id: st
 
   const from = format(subDays(parseISO(trip.startDate), DAYS_BEFORE), "yyyy-MM-dd");
   const to = format(addDays(parseISO(trip.endDate), DAYS_AFTER), "yyyy-MM-dd");
+  // Repayments of splits from this window (or already in this trip) are listed
+  // however late they came.
+  const origins = settlementOrigins(await listSplitEvents(userId));
+  const repaymentIds = [...origins].filter(([, es]) => es.some((e) => e.tripId === id || (e.date >= from && e.date <= to))).map(([rid]) => rid);
+  const inWindow = and(gte(transactions.occurredAt, from), lte(transactions.occurredAt, to));
   const rows = await db
     .select({
       id: transactions.id,
@@ -46,23 +52,33 @@ export default async function TripAddPage({ params }: { params: Promise<{ id: st
       and(
         eq(transactions.userId, userId),
         inArray(transactions.type, ["expense", "income"]),
-        gte(transactions.occurredAt, from),
-        lte(transactions.occurredAt, to),
+        repaymentIds.length > 0 ? or(inWindow, inArray(transactions.id, repaymentIds)) : inWindow,
       ),
     )
     .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt))
     .limit(1000);
+
+  const listed = new Set(rows.map((r) => r.id));
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4">
       <PageHeader title="加入以前的交易" subtitle={trip.name} back={`/trips/${trip.id}`} />
       <TripAddExisting
         trip={{ id: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate }}
-        rows={rows.map((r) => ({
-          ...r,
-          type: r.type as "income" | "expense",
-          amount: Number(r.amount) * Number(r.exchangeRate),
-        }))}
+        rows={rows.map((r) => {
+          const es = origins.get(r.id);
+          return {
+            ...r,
+            type: r.type as "income" | "expense",
+            amount: Number(r.amount) * Number(r.exchangeRate),
+            repays: es
+              ? {
+                  expenseIds: es.flatMap((e) => (e.expenseId && listed.has(e.expenseId) ? [e.expenseId] : [])),
+                  restInTrip: es.every((e) => (e.expenseId && listed.has(e.expenseId)) || e.tripId === trip.id),
+                }
+              : null,
+          };
+        })}
         range={{ from, to }}
       />
     </div>

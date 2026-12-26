@@ -17,6 +17,8 @@ import { readInvoiceFromFile, scanForInvoiceCodes } from "@/lib/einvoice/find-qr
 import { cn } from "@/lib/utils";
 import { AccountChips } from "@/components/accounts/account-chips";
 import { TripField, type TripChoice } from "@/components/trips/trip-field";
+import { useTrips } from "@/components/trips/trips-context";
+import { tripCovering } from "@/lib/trip-utils";
 
 type Category = { id: string; name: string; icon: string | null; color: string | null; type: "income" | "expense" };
 type Account = { id: string; name: string; type: AccountType; currency: string };
@@ -81,6 +83,7 @@ export function InvoiceBatchScan({
   // "auto" = each invoice goes to whichever trip covers its own date (the
   // server decides per row); a picked trip or 不加入 applies to all of them.
   const [tripChoice, setTripChoice] = useState<TripChoice>("auto");
+  const trips = useTrips();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -296,11 +299,23 @@ export function InvoiceBatchScan({
         )}
 
         {review.length > 0 && (
-          <TripField
-            date={review.reduce((d, r) => (r.invoice.date > d ? r.invoice.date : d), review[0].invoice.date)}
-            choice={tripChoice}
-            onChoice={setTripChoice}
-          />
+          <div className="flex flex-col gap-1.5">
+            {/* The latest invoice inside a trip, if any: the server files that
+                one under it, so the field must not look like "no trip". */}
+            <TripField
+              date={
+                review
+                  .map((r) => r.invoice.date)
+                  .sort()
+                  .reduce((d, x) => (tripCovering(trips, x) || !tripCovering(trips, d) ? x : d))
+              }
+              choice={tripChoice}
+              onChoice={setTripChoice}
+            />
+            {tripChoice === "auto" && review.some((r) => tripCovering(trips, r.invoice.date)) && (
+              <p className="text-xs text-muted-foreground">依每張發票的日期自動歸類；自己選的話會套用到全部。</p>
+            )}
+          </div>
         )}
 
         <ul className="flex flex-col gap-2">

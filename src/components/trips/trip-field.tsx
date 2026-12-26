@@ -1,9 +1,9 @@
 "use client";
 
-import { addDays, format, parseISO, subDays } from "date-fns";
-import { Check, Plane } from "lucide-react";
+import { useState } from "react";
+import { Check, Plane, Plus } from "lucide-react";
 import { useTrips } from "@/components/trips/trips-context";
-import { tripCovering } from "@/lib/trip-utils";
+import { tripCovering, tripPickList } from "@/lib/trip-utils";
 import { cn } from "@/lib/utils";
 
 // "auto" = whichever trip covers the record's date (re-evaluated when the
@@ -17,10 +17,11 @@ export function useEffectiveTripId(choice: TripChoice, date: string): string | n
   return choice;
 }
 
-// 旅程 chips on the record/edit forms. Only trips near the record's date are
-// offered (on now, starting within 120 days — tickets get bought early —
-// or ended in the last 30), plus whatever is already picked. Renders nothing
-// when there's no such trip, so people who never travel never see it.
+// 旅程 on the record/edit forms. Takes one quiet line ("加入旅程") unless the
+// record's date falls inside a trip or one is already picked, so trips piling
+// up over the years never crowd the form. Opening it lists upcoming trips
+// (tickets get bought early), then the last few that ended; older ones are
+// behind 更早的旅程. Renders nothing for people with no trips.
 export function TripField({
   date,
   choice,
@@ -31,21 +32,38 @@ export function TripField({
   onChoice: (choice: TripChoice) => void;
 }) {
   const trips = useTrips();
+  const [open, setOpen] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
+  if (trips.length === 0) return null;
+
   const effective = choice === "auto" ? (tripCovering(trips, date)?.id ?? null) : choice;
-  const d = parseISO(date);
-  const near = trips.filter(
-    (t) =>
-      t.id === effective ||
-      (t.startDate <= format(addDays(d, 120), "yyyy-MM-dd") && t.endDate >= format(subDays(d, 30), "yyyy-MM-dd")),
-  );
-  if (near.length === 0) return null;
-  near.sort((a, b) => (a.startDate < b.startDate ? -1 : 1));
+  const { current, upcoming, recent, older } = tripPickList(trips, date, effective);
+
+  if (!open && current.length === 0) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex items-center gap-1 self-start py-1 text-sm text-muted-foreground"
+      >
+        <Plus className="size-3.5" />
+        加入旅程
+      </button>
+    );
+  }
 
   const chip = (selected: boolean) =>
     cn(
       "flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-colors",
       selected ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground",
     );
+  const pick = (id: string | null) => {
+    onChoice(id);
+    setOpen(false);
+    setShowOlder(false);
+  };
+  const shown = open ? [...current, ...upcoming, ...recent, ...(showOlder ? older : [])] : current;
+  const hidden = upcoming.length + recent.length + older.length;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -54,11 +72,11 @@ export function TripField({
         旅程
       </span>
       <div className="flex flex-wrap gap-1.5">
-        {near.map((t) => {
+        {shown.map((t) => {
           const on = effective === t.id;
           const during = t.startDate <= date && date <= t.endDate;
           return (
-            <button key={t.id} type="button" onClick={() => onChoice(t.id)} className={chip(on)}>
+            <button key={t.id} type="button" aria-pressed={on} onClick={() => pick(t.id)} className={chip(on)}>
               {on && <Check className="size-3.5" strokeWidth={2.5} />}
               {t.name}
               {during && <span className="text-[10px] opacity-70">旅途中</span>}
@@ -66,9 +84,19 @@ export function TripField({
             </button>
           );
         })}
-        <button type="button" onClick={() => onChoice(null)} className={chip(effective === null)}>
+        <button type="button" aria-pressed={effective === null} onClick={() => pick(null)} className={chip(effective === null)}>
           不加入
         </button>
+        {!open && hidden > 0 && (
+          <button type="button" onClick={() => setOpen(true)} className="px-2 py-1.5 text-sm text-muted-foreground">
+            其他旅程
+          </button>
+        )}
+        {open && !showOlder && older.length > 0 && (
+          <button type="button" onClick={() => setShowOlder(true)} className="px-2 py-1.5 text-sm text-muted-foreground">
+            更早的旅程（{older.length}）
+          </button>
+        )}
       </div>
     </div>
   );
